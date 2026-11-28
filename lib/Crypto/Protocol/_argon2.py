@@ -203,7 +203,7 @@ _SYNC_POINTS = 4
 _BLOCK_SIZE = 1024
 
 #: Default maximum work of a hash in argon2_check() (max_cost is None):
-#: passes times memory (in KiB), about one minute on one thread of a recent laptop
+#: passes multiplied by memory in KiB (less than a minute on one core of a recent laptop)
 _DEFAULT_MAX_ARGON2_COST = 2**25
 
 _MEMORY_ERROR = (
@@ -786,8 +786,10 @@ def argon2_check(
         The default value is None (256 MiB). Set it to ``0`` to disable the check.
         See :ref:`the limits for decryption<pkcs8_limits>`.
       max_cost (integer):
-        The maximum number of passes times the memory (in KiB) of the hash.
-        The default value is None (:math:`2^{25}`, about one minute on a recent laptop, with one thread).
+        The maximum work for the hash: its number of passes multiplied by
+        its memory in KiB.
+        The default value is None, for :math:`2^{25}` (33 554 432): for instance,
+        128 passes over 256 MiB, less than a minute on one core of a recent laptop.
         Set it to ``0`` to disable the check.
       threads (integer):
         The maximum number of threads that compute the lanes in parallel:

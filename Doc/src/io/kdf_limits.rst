@@ -172,8 +172,8 @@ Before any hashing, it rejects a hash:
   By default (``max_memory=None``), the limit is 256 MiB, as for scrypt;
 * whose work *t·m′* (in KiB) is above ``max_cost``, with :class:`Crypto.KdfIterationLimitError`.
   By default (``max_cost=None``), the limit is 2\ :sup:`25`: for instance, 128 passes
-  over 256 MiB, or 512 passes over 64 MiB. It takes about one minute on one thread of a
-  recent x86-64 laptop (about 600 MiB per second).
+  over 256 MiB, or 512 passes over 64 MiB. It takes less than a minute on one core of a
+  recent x86-64 laptop (about 1.2 GiB per second with AVX2, 800 MiB per second without).
 
 With 0, no limit applies. The work does not depend on the number of lanes or threads:
 the lanes share the memory, and with *k* threads the time is about *k* times shorter.

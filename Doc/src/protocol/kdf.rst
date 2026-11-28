@@ -118,9 +118,10 @@ With :func:`~Crypto.Protocol.KDF.argon2`, you must use the same parameters to ge
 Lanes and threads
 ~~~~~~~~~~~~~~~~~
 
-``lanes`` is part of the result, while ``threads`` only decides how fast it comes,
-as for scrypt's ``p``. The lanes are computed in parallel, on up to ``lanes``
-threads. By default (``threads=0``), Argon2 uses as many threads as the CPU cores available
+Like scrypt's ``p``, ``lanes`` is part of the result,
+while ``threads`` only decides how fast it comes.
+The lanes are computed in parallel, on up to ``lanes`` threads.
+By default (``threads=0``), Argon2 uses as many threads as the CPU cores available
 to the process: unlike scrypt, all threads share the same memory, so more threads
 need no more memory. To run only in the calling thread::
 
@@ -155,10 +156,15 @@ Hashes from untrusted sources
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 An Argon2 hash states its own parameters, so a malicious hash can ask for
-terabytes of memory or hours of work. :func:`~Crypto.Protocol.KDF.argon2_check` rejects a hash that
-needs more than 256 MiB of memory (``max_memory``, in bytes), or whose passes times
-memory exceed :math:`2^{25}` KiB, about one minute on a recent laptop (``max_cost``):
-see :ref:`the limits<pkcs8_limits>`.
+terabytes of memory or hours of work. :func:`~Crypto.Protocol.KDF.argon2_check` rejects a hash:
+
+* that needs more than 256 MiB of memory (``max_memory``, in bytes);
+* or that needs too much work (``max_cost``). The work is the number of passes
+  multiplied by the memory in KiB, and the limit is :math:`2^{25}` (33 554 432):
+  for instance, 128 passes over 256 MiB, or 512 passes over 64 MiB.
+  That is less than a minute on one core of a recent laptop.
+
+See :ref:`the limits<pkcs8_limits>`.
 
 .. autoclass:: Crypto.Protocol.KDF.Argon2Variant
     :members:
