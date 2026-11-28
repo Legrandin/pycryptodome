@@ -218,9 +218,9 @@ These CPU extensions are used when present:
     * - SHA extensions
       - SHA-224, SHA-256, SLH-DSA (the SHA2 sets)
     * - AVX2
-      - SHA-3 and the other Keccak-based functions, ChaCha20, Salsa20, ML-KEM, ML-DSA,
+      - SHA-3 and the other Keccak-based functions, ChaCha20, Salsa20, Argon2, ML-KEM, ML-DSA,
         SLH-DSA (with BMI1 and BMI2)
     * - SSE2 (x86, selected at compile time)
-      - ChaCha20, Salsa20, scrypt, AEGIS (without AES-NI), big integers (32-bit only)
+      - ChaCha20, Salsa20, scrypt, Argon2, AEGIS (without AES-NI), big integers (32-bit only)
     * - BMI2 and ADX
       - Big integers, NIST curves
