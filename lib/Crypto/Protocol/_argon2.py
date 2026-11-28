@@ -16,7 +16,7 @@ import struct
 import threading
 import warnings
 from hmac import compare_digest
-from typing import Any, NamedTuple, Optional, Union
+from typing import Any, NamedTuple, Optional, Union, overload
 
 from Crypto import KdfIterationLimitError, KdfMemoryLimitError
 from Crypto.Hash import BLAKE2b
@@ -345,18 +345,18 @@ def _resolve(
         if variant is None:
             variant = profile.variant
     else:
-        missing = [
-            name
-            for name, value in (("time_cost", time_cost), ("memory_cost", memory_cost), ("lanes", lanes))
-            if value is None
-        ]
+        explicit = (
+            ("time_cost", time_cost),
+            ("memory_cost", memory_cost),
+            ("lanes", lanes),
+            ("variant", variant),
+        )
+        missing = [name for name, value in explicit if value is None]
         if missing:
             raise TypeError(
-                "Pass a profile, or all of time_cost, memory_cost and lanes (missing: %s)"
+                "Pass a profile, or all of time_cost, memory_cost, lanes and variant (missing: %s)"
                 % ", ".join(missing)
             )
-        if variant is None:
-            variant = Argon2Variant.ARGON2ID
 
     if not isinstance(variant, Argon2Variant):
         raise TypeError("'variant' must be a member of Argon2Variant")
@@ -469,6 +469,41 @@ def _argon2_raw(
     return _h_prime(get_raw_buffer(final), tag_len)
 
 
+@overload
+def argon2(
+    password: Union[str, Buffer],
+    key_len: int,
+    *,
+    salt: Buffer,
+    profile: Argon2Profile,
+    time_cost: Optional[int] = None,
+    memory_cost: Optional[int] = None,
+    lanes: Optional[int] = None,
+    variant: Optional[Argon2Variant] = None,
+    secret: Optional[Buffer] = None,
+    associated_data: Optional[Buffer] = None,
+    threads: int = 1,
+) -> bytes: ...
+
+
+# Without a profile, all the parameters of the cost and the variant are required
+@overload
+def argon2(
+    password: Union[str, Buffer],
+    key_len: int,
+    *,
+    salt: Buffer,
+    profile: None = None,
+    time_cost: int,
+    memory_cost: int,
+    lanes: int,
+    variant: Argon2Variant,
+    secret: Optional[Buffer] = None,
+    associated_data: Optional[Buffer] = None,
+    threads: int = 1,
+) -> bytes: ...
+
+
 def argon2(
     password: Union[str, Buffer],
     key_len: int,
@@ -487,7 +522,8 @@ def argon2(
 
     The cost of the derivation comes from a ``profile``
     (a member of :class:`Argon2Profile`),
-    or from ``time_cost``, ``memory_cost`` and ``lanes`` all together.
+    or from ``time_cost``, ``memory_cost``, ``lanes`` and ``variant`` all together:
+    without a profile, all four are required.
     With a profile, each explicit parameter overrides the same item of the profile.
 
     Args:
@@ -517,7 +553,8 @@ def argon2(
         is divided into, from 1 to :math:`2^{24}-1`.
         It changes the result. It does not create threads (see ``threads``).
      variant (:class:`Argon2Variant`):
-        The variant of Argon2. Without a profile, :attr:`Argon2Variant.ARGON2ID`.
+        The variant of Argon2: :attr:`Argon2Variant.ARGON2ID`, unless you have
+        a reason to choose another one.
      secret (bytes):
         An optional secret key (*K*), for instance a pepper kept apart from the salts.
      associated_data (bytes):
@@ -533,7 +570,7 @@ def argon2(
 
     Raises:
         TypeError: if a parameter has the wrong type, or if neither a profile
-          nor all three costs are given
+          nor all of the three costs and the variant are given
         ValueError: if a parameter is outside the range allowed by RFC 9106
         MemoryError: if the memory cannot be allocated
 

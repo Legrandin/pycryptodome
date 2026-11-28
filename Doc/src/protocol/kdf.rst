@@ -138,8 +138,9 @@ You can pass the parameters explicitly, or override part of a profile::
     # A profile, on a single lane
     key = argon2(password, 32, salt=salt, profile=Argon2Profile.RFC9106_2021_64MIB, lanes=1)
 
-    # Explicit parameters: all of time_cost, memory_cost and lanes
-    key = argon2(password, 32, salt=salt, time_cost=2, memory_cost=512 * 1024, lanes=4)
+    # Explicit parameters: all of time_cost, memory_cost, lanes and variant
+    key = argon2(password, 32, salt=salt, time_cost=2, memory_cost=512 * 1024, lanes=4,
+                 variant=Argon2Variant.ARGON2ID)
 
 The parameters of :func:`~Crypto.Protocol.KDF.argon2_hash` are stored in the hash,
 so you can raise them later for new passwords, and still check the old ones.

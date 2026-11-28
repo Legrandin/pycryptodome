@@ -75,12 +75,13 @@ class TestRFC9106:
             time_cost=3,
             memory_cost=32,
             lanes=4,
+            variant=V.ARGON2ID,
         )
         assert tag.hex() == self.tags[V.ARGON2ID]
 
     def test_no_num_keys(self):
         params = {"salt": b"\x02" * 16, "secret": b"\x03" * 8, "associated_data": b"\x04" * 12}
-        params.update(time_cost=3, memory_cost=32, lanes=4)
+        params.update(time_cost=3, memory_cost=32, lanes=4, variant=V.ARGON2ID)
         # Several keys come from splitting one long key
         with pytest.raises(TypeError):
             argon2(b"\x01" * 32, 32, num_keys=2, **params)
@@ -393,25 +394,37 @@ class TestLimits:
 
 
 class TestParameters:
-    common = {"salt": b"saltsalt", "time_cost": 1, "memory_cost": 16, "lanes": 2}
+    common = {"salt": b"saltsalt", "time_cost": 1, "memory_cost": 16, "lanes": 2, "variant": V.ARGON2ID}
 
     def test_lanes_and_threads(self):
-        ref = argon2("pw", 32, salt=b"saltsalt", time_cost=2, memory_cost=128, lanes=7)
+        ref = argon2("pw", 32, salt=b"saltsalt", time_cost=2, memory_cost=128, lanes=7, variant=V.ARGON2ID)
         for threads in (0, 2, 3, 7, 8, 100):
             assert (
-                argon2("pw", 32, salt=b"saltsalt", time_cost=2, memory_cost=128, lanes=7, threads=threads)
+                argon2(
+                    "pw",
+                    32,
+                    salt=b"saltsalt",
+                    time_cost=2,
+                    memory_cost=128,
+                    lanes=7,
+                    variant=V.ARGON2ID,
+                    threads=threads,
+                )
                 == ref
             )
         # The lanes change the result
-        assert argon2("pw", 32, salt=b"saltsalt", time_cost=2, memory_cost=128, lanes=6) != ref
+        assert (
+            argon2("pw", 32, salt=b"saltsalt", time_cost=2, memory_cost=128, lanes=6, variant=V.ARGON2ID)
+            != ref
+        )
 
     def test_str_password(self):
         assert argon2("pässwörd", 32, **self.common) == argon2("pässwörd".encode(), 32, **self.common)
 
     def test_rounding(self):
         # m is rounded down to a multiple of 4*p blocks, but the original m goes into H0
-        a = argon2("pw", 32, salt=b"saltsalt", time_cost=1, memory_cost=24, lanes=3)
-        b = argon2("pw", 32, salt=b"saltsalt", time_cost=1, memory_cost=25, lanes=3)
+        a = argon2("pw", 32, salt=b"saltsalt", time_cost=1, memory_cost=24, lanes=3, variant=V.ARGON2ID)
+        b = argon2("pw", 32, salt=b"saltsalt", time_cost=1, memory_cost=25, lanes=3, variant=V.ARGON2ID)
         assert a != b
 
     @pytest.mark.parametrize(
@@ -434,14 +447,18 @@ class TestParameters:
             argon2("pw", 32, **params)
 
     def test_memory_per_lane(self):
-        argon2("pw", 32, salt=b"saltsalt", time_cost=1, memory_cost=8 * 3, lanes=3)
+        argon2("pw", 32, salt=b"saltsalt", time_cost=1, memory_cost=8 * 3, lanes=3, variant=V.ARGON2ID)
         with pytest.raises(ValueError, match="8 KiB for each lane"):
-            argon2("pw", 32, salt=b"saltsalt", time_cost=1, memory_cost=8 * 3 - 1, lanes=3)
+            argon2(
+                "pw", 32, salt=b"saltsalt", time_cost=1, memory_cost=8 * 3 - 1, lanes=3, variant=V.ARGON2ID
+            )
 
     def test_too_many_lanes(self):
         # Valid in RFC 9106, but it needs 8 KiB per lane (128 GiB)
         with pytest.raises(ValueError):
-            argon2("pw", 32, salt=b"saltsalt", time_cost=1, memory_cost=16, lanes=2**24 - 1)
+            argon2(
+                "pw", 32, salt=b"saltsalt", time_cost=1, memory_cost=16, lanes=2**24 - 1, variant=V.ARGON2ID
+            )
 
     def test_tag_length(self):
         assert len(argon2("pw", 4, **self.common)) == 4
@@ -494,14 +511,21 @@ class TestParameters:
 
     def test_variant_type(self):
         with pytest.raises(TypeError, match="Argon2Variant"):
-            argon2("pw", 32, variant="argon2id", **self.common)
+            argon2("pw", 32, **dict(self.common, variant="argon2id"))
         with pytest.raises(TypeError, match="Argon2Variant"):
-            argon2_hash("pw", variant=2, **self.common)
+            argon2_hash("pw", **dict(self.common, variant=2))
 
     def test_variants_differ(self):
-        tags = {argon2("pw", 32, variant=v, **self.common) for v in V}
+        tags = {argon2("pw", 32, **dict(self.common, variant=v)) for v in V}
         assert len(tags) == 3
-        assert argon2("pw", 32, **self.common) == argon2("pw", 32, variant=V.ARGON2ID, **self.common)
+
+    def test_variant_required_without_profile(self):
+        params = dict(self.common)
+        del params["variant"]
+        with pytest.raises(TypeError, match=r"\(missing: variant\)"):
+            argon2("pw", 32, **params)  # type: ignore[call-overload]
+        # With a profile, the variant comes from it
+        argon2("pw", 32, salt=b"saltsalt", profile=P.OWASP_2023_19MIB, memory_cost=16)
 
 
 @pytest.mark.usefixtures("argon2_implementation")
