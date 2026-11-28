@@ -9,7 +9,7 @@ New features
 * Argon2 (RFC 9106) in ``Crypto.Protocol.KDF``: ``argon2()`` derives keys, and ``argon2_hash()``
   and ``argon2_check()`` store and check passwords as PHC strings (``$argon2id$v=19$...``),
   compatible with most other implementations. Argon2id, Argon2i and Argon2d are supported,
-  the lanes can run on several threads (``threads``), the blocks are computed with SSE2
+  the lanes run on as many threads as the CPU cores by default (``threads``), the blocks are computed with SSE2
   or AVX2 on x86, and ``Argon2Profile`` offers
   the recommended parameters of RFC 9106, OWASP and libsodium.
   ``argon2_check()`` rejects hashes that need too much memory (``max_memory``) or time (``max_cost``).
@@ -23,6 +23,9 @@ Resolved issues
 * An ``HMAC`` object created with a hash module (for instance, ``digestmod=SHA256``) now has the attribute ``oid``,
   as one created with a hash object (``digestmod=SHA256.new()``).
 * ``ECC.import_key()`` accepts an OpenSSH public key with spaces in its comment.
+* With the parameter ``threads``, a function no longer fails with ``RuntimeError`` when the system
+  cannot create all the threads (for instance, because of a limit on the number of processes):
+  the calling thread does their work.
 * A ``DerSequence`` initialized with a tuple can now be modified like one initialized with a list.
 * GH#535: ``RSA.import_key()`` rejects a PKCS#1 private key (also inside PKCS#8)
   whose CRT components (``exponent1``, ``exponent2``, ``coefficient``) do not match the key.

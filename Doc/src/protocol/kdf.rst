@@ -150,14 +150,14 @@ Lanes and threads
 ~~~~~~~~~~~~~~~~~
 
 ``lanes`` is part of the result, while ``threads`` only decides how fast it comes,
-as for scrypt's ``p``. The lanes can be computed in parallel, on up to ``lanes``
-threads::
+as for scrypt's ``p``. The lanes are computed in parallel, on up to ``lanes``
+threads. By default (``threads=0``), Argon2 uses as many threads as the CPU cores available
+to the process: unlike scrypt, all threads share the same memory, so more threads
+need no more memory. To run only in the calling thread::
 
-    key = argon2(password, 32, salt=salt, profile=Argon2Profile.RFC9106_2021_64MIB, threads=4)
+    key = argon2(password, 32, salt=salt, profile=Argon2Profile.RFC9106_2021_64MIB, threads=1)
 
-With ``threads=0``, Argon2 uses as many threads as the CPU cores available to the process.
-The output does not depend on the number of threads, and all threads share
-the same memory.
+The output does not depend on the number of threads.
 
 A pepper and associated data
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~

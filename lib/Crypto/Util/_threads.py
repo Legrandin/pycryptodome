@@ -70,13 +70,32 @@ def range_boundaries(data_length: int, parts: int, block_size: int = 1) -> list[
     return [block_size * (blocks * i // parts) for i in range(parts)] + [data_length]
 
 
+def _start_threads(run: Callable[[int], None], count: int, started: list[threading.Thread]) -> None:
+    """Start up to ``count-1`` threads, which run ``run(1)``, ``run(2)``,
+    and so on, and add them to ``started``.
+
+    It stops at the first thread that the system cannot create (for instance,
+    because of a limit on the number of processes or in a sandbox):
+    the caller must then do the work of the missing threads.
+    """
+
+    for i in range(1, count):
+        t = threading.Thread(target=run, args=(i,), daemon=True)
+        try:
+            t.start()
+        except RuntimeError:
+            break
+        started.append(t)
+
+
 def run_in_threads(worker: Callable[[int], T], count: int) -> list[T]:
-    """Create ``count-1`` threads, each with a unique number from 1 to
-    ``count-1``.
+    """Call ``worker`` with each number from 0 to ``count-1``, in parallel:
+    the current thread calls ``worker(0)``, and ``count-1`` new threads
+    the others.
 
-    Each thread runs the ``worker`` with the unique number as parameter.
-
-    ``worker`` is also called by the current thread with number 0.
+    If the system cannot create all the threads, the current thread
+    also makes the calls of the missing ones, after ``worker(0)``:
+    the workers must not wait for each other (see :func:`run_together`).
 
     It returns when all workers have finished, even if some of them raised
     an exception: it then raises the first one.
@@ -94,17 +113,64 @@ def run_in_threads(worker: Callable[[int], T], count: int) -> list[T]:
         except Exception as e:
             errors.append(e)
 
-    workers = [threading.Thread(target=run, args=(i,), daemon=True) for i in range(1, count)]
-    for t in workers:
-        t.start()
-
-    # The calling thread does its share, while the others run
+    started: list[threading.Thread] = []
     try:
+        _start_threads(run, count, started)
+        # The calling thread does its share, while the others run,
+        # and then the share of the threads that could not start
         run(0)
+        for i in range(len(started) + 1, count):
+            run(i)
     finally:
-        for t in workers:
+        for t in started:
             t.join()
 
     if errors:
         raise errors[0]
     return [results[i] for i in range(count)]
+
+
+def run_together(make_worker: Callable[[int], Callable[[int], None]], count: int) -> None:
+    """Like :func:`run_in_threads`, for workers that wait for each other
+    (for instance, at a barrier): each one needs its own thread.
+
+    It starts up to ``count-1`` threads, and fewer if the system cannot
+    create them all. Before any worker runs, it calls ``make_worker(n)``,
+    where ``n`` is the number of workers (the threads started, plus the
+    current one): it returns the worker, which is then called with each
+    number from 0 to ``n-1``, ``worker(0)`` in the current thread.
+
+    It returns when all workers have finished, even if some of them raised
+    an exception: it then raises the first one.
+    """
+
+    errors: list[BaseException] = []
+    # The new threads wait until the worker is known
+    ready = threading.Event()
+    workers: list[Callable[[int], None]] = []
+
+    def run(i: int) -> None:
+        ready.wait()
+        if not workers:
+            return  # make_worker() failed, or the start was interrupted
+        try:
+            workers[0](i)
+        except Exception as e:
+            errors.append(e)
+
+    started: list[threading.Thread] = []
+    try:
+        _start_threads(run, count, started)
+        workers.append(make_worker(len(started) + 1))
+        ready.set()
+        try:
+            workers[0](0)
+        except Exception as e:
+            errors.append(e)
+    finally:
+        ready.set()
+        for t in started:
+            t.join()
+
+    if errors:
+        raise errors[0]

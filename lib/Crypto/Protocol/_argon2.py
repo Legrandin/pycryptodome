@@ -16,7 +16,7 @@ import struct
 import threading
 import warnings
 from hmac import compare_digest
-from typing import Any, NamedTuple, Optional, Union, overload
+from typing import Any, Callable, NamedTuple, Optional, Union, overload
 
 from Crypto import KdfIterationLimitError, KdfMemoryLimitError
 from Crypto.Hash import BLAKE2b
@@ -30,7 +30,7 @@ from Crypto.Util._raw_api import (
     is_buffer,
     load_pycryptodome_raw_lib,
 )
-from Crypto.Util._threads import range_boundaries, run_in_threads, threads_param
+from Crypto.Util._threads import range_boundaries, run_together, threads_param
 from Crypto.Util._typing import Buffer
 
 __all__ = [
@@ -258,18 +258,23 @@ def _lib() -> Any:
 
 class _Memory:
     """The C state of Argon2 (with the memory), shared by the caller and the
-    threads it starts: it is wiped and freed by the last one that releases it.
+    threads it starts (each one added with :meth:`add_users`):
+    it is wiped and freed by the last one that releases it.
 
     If the caller is interrupted (for instance by KeyboardInterrupt) while
     other threads are still filling it, the memory is freed only when
     those threads are done.
     """
 
-    def __init__(self, lib: Any, state: Any, users: int) -> None:
+    def __init__(self, lib: Any, state: Any) -> None:
         self._lib = lib
         self.state = state
-        self._users = users
+        self._users = 1  # the caller
         self._lock = threading.Lock()
+
+    def add_users(self, users: int) -> None:
+        with self._lock:
+            self._users += users
 
     def release(self) -> None:
         with self._lock:
@@ -406,7 +411,7 @@ def _argon2_raw(
         raise MemoryError("Cannot allocate %d bytes for Argon2" % (blocks * _BLOCK_SIZE))
     if result:
         raise ValueError("Error %d while initializing Argon2" % result)
-    memory = _Memory(lib, state.get(), threads)
+    memory = _Memory(lib, state.get())
 
     try:
         st = memory.state
@@ -429,32 +434,42 @@ def _argon2_raw(
                     fill(0, lanes, pass_, slice_)
         else:
             # Each thread fills its own range of lanes, slice after slice:
-            # all the threads wait for each other at the end of every slice
-            bounds = range_boundaries(lanes, threads)
-            barrier = threading.Barrier(threads)
+            # all the threads wait for each other at the end of every slice.
+            # There may be fewer threads than requested, if the system cannot
+            # create them all.
             failures: list[BaseException] = []
+            barriers: list[threading.Barrier] = []
 
-            def worker(i: int) -> None:
-                try:
-                    for pass_ in range(time_cost):
-                        for slice_ in range(_SYNC_POINTS):
-                            fill(bounds[i], bounds[i + 1], pass_, slice_)
-                            barrier.wait()
-                except threading.BrokenBarrierError:
-                    raise
-                except BaseException as e:
-                    failures.append(e)
-                    barrier.abort()
-                    raise
-                finally:
-                    # Thread 0 is the caller, which releases the memory below
-                    if i:
-                        memory.release()
+            def make_worker(count: int) -> Callable[[int], None]:
+                bounds = range_boundaries(lanes, count)
+                barrier = threading.Barrier(count)
+                barriers.append(barrier)
+
+                def worker(i: int) -> None:
+                    try:
+                        for pass_ in range(time_cost):
+                            for slice_ in range(_SYNC_POINTS):
+                                fill(bounds[i], bounds[i + 1], pass_, slice_)
+                                barrier.wait()
+                    except threading.BrokenBarrierError:
+                        raise
+                    except BaseException as e:
+                        failures.append(e)
+                        barrier.abort()
+                        raise
+                    finally:
+                        # Thread 0 is the caller, which releases the memory below
+                        if i:
+                            memory.release()
+
+                memory.add_users(count - 1)
+                return worker
 
             try:
-                run_in_threads(worker, threads)
+                run_together(make_worker, threads)
             except BaseException:
-                barrier.abort()
+                for barrier in barriers:
+                    barrier.abort()
                 if failures:
                     raise failures[0] from None
                 raise
@@ -482,7 +497,7 @@ def argon2(
     variant: Optional[Argon2Variant] = None,
     secret: Optional[Buffer] = None,
     associated_data: Optional[Buffer] = None,
-    threads: int = 1,
+    threads: int = 0,
 ) -> bytes: ...
 
 
@@ -500,7 +515,7 @@ def argon2(
     variant: Argon2Variant,
     secret: Optional[Buffer] = None,
     associated_data: Optional[Buffer] = None,
-    threads: int = 1,
+    threads: int = 0,
 ) -> bytes: ...
 
 
@@ -516,7 +531,7 @@ def argon2(
     variant: Optional[Argon2Variant] = None,
     secret: Optional[Buffer] = None,
     associated_data: Optional[Buffer] = None,
-    threads: int = 1,
+    threads: int = 0,
 ) -> bytes:
     """Derive a key from a password with Argon2 (`RFC 9106`_).
 
@@ -560,9 +575,10 @@ def argon2(
      associated_data (bytes):
         Optional associated data (*X*), which is bound to the derived key.
      threads (integer):
-        The maximum number of threads that compute the lanes in parallel
-        (default: 1, no extra threads; 0 for all CPU cores).
-        At most ``lanes`` threads are used.
+        The maximum number of threads that compute the lanes in parallel:
+        0 (the default) for as many as the CPU cores, 1 for no extra threads.
+        At most ``lanes`` threads are used, and fewer if the system cannot
+        create them.
         The output does not depend on the number of threads.
 
     Return:
@@ -621,7 +637,7 @@ def argon2_hash(
     hash_len: Optional[int] = None,
     secret: Optional[Buffer] = None,
     associated_data: Optional[Buffer] = None,
-    threads: int = 1,
+    threads: int = 0,
 ) -> bytes:
     """Hash a password with Argon2, for storage.
 
@@ -666,7 +682,8 @@ def argon2_hash(
         (like a user name) makes the password impossible to check.
         Few other libraries can check a hash with associated data or a secret.
       threads (integer):
-        The maximum number of threads (default: 1; 0 for all CPU cores).
+        The maximum number of threads that compute the lanes in parallel:
+        0 (the default) for as many as the CPU cores, 1 for no extra threads.
         It does not change the result.
 
     Return (bytes):
@@ -742,7 +759,7 @@ def argon2_check(
     associated_data: Optional[Buffer] = None,
     max_memory: Optional[int] = None,
     max_cost: Optional[int] = None,
-    threads: int = 1,
+    threads: int = 0,
 ) -> None:
     """Verify a password against an Argon2 hash (a PHC string, as created
     by :func:`argon2_hash` or by most other implementations).
@@ -772,7 +789,8 @@ def argon2_check(
         The default value is None (:math:`2^{25}`, about one minute on a recent laptop, with one thread).
         Set it to ``0`` to disable the check.
       threads (integer):
-        The maximum number of threads (default: 1; 0 for all CPU cores).
+        The maximum number of threads that compute the lanes in parallel:
+        0 (the default) for as many as the CPU cores, 1 for no extra threads.
 
     Raises:
         KdfMemoryLimitError: (a ``ValueError``) if the hash needs more memory than ``max_memory``

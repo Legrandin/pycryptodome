@@ -428,8 +428,10 @@ class TestParameters:
     common = {"salt": b"saltsalt", "time_cost": 1, "memory_cost": 16, "lanes": 2, "variant": V.ARGON2ID}
 
     def test_lanes_and_threads(self):
-        ref = argon2("pw", 32, salt=b"saltsalt", time_cost=2, memory_cost=128, lanes=7, variant=V.ARGON2ID)
-        for threads in (0, 2, 3, 7, 8, 100):
+        ref = argon2(
+            "pw", 32, salt=b"saltsalt", time_cost=2, memory_cost=128, lanes=7, variant=V.ARGON2ID, threads=1
+        )
+        for threads in (None, 0, 2, 3, 7, 8, 100):
             assert (
                 argon2(
                     "pw",
@@ -439,7 +441,7 @@ class TestParameters:
                     memory_cost=128,
                     lanes=7,
                     variant=V.ARGON2ID,
-                    threads=threads,
+                    **({} if threads is None else {"threads": threads}),
                 )
                 == ref
             )
