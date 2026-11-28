@@ -11,6 +11,7 @@
 # serve to show the default.
 
 import os
+import re
 import sys
 
 # Modules to document with autodoc are in another directory
@@ -370,6 +371,83 @@ def _lower_search_priority_of_cipher_modes():
     PythonDomain.get_objects = patched_get_objects
 
 
+def _argon2_profiles_directive():
+    """The directive ``.. argon2-profiles::``: the table of the members of
+    :class:`Crypto.Protocol.KDF.Argon2Profile`, generated from the enum itself,
+    so that the documentation and the code cannot disagree."""
+
+    from docutils import nodes
+    from docutils.parsers.rst import Directive
+    from docutils.statemachine import StringList
+
+    from Crypto.Protocol.KDF import ARGON2_DEFAULT_PROFILE, Argon2Profile
+
+    def memory(kib):
+        if kib % (1024 * 1024) == 0:
+            return "%d GiB" % (kib // (1024 * 1024))
+        if kib % 1024 == 0:
+            return "%d MiB" % (kib // 1024)
+        return "%d KiB" % kib
+
+    def source_link(source):
+        # "Some document (https://...)" becomes a hyperlink (an anonymous one,
+        # since several profiles have the same source)
+        match = re.fullmatch(r"(.*?)\s*\((https?://[^)\s]+)\)", source)
+        if match is None:
+            return source
+        return "`%s <%s>`__" % match.groups()
+
+    class Argon2ProfilesTable(Directive):
+        has_content = False
+
+        def run(self):
+            lines = [
+                ".. list-table::",
+                "   :header-rows: 1",
+                "   :widths: 30 6 10 6 48",
+                "",
+                "   * - Profile",
+                "     - *t*",
+                "     - *m*",
+                "     - *p*",
+                "     - Purpose and source",
+            ]
+            for profile in Argon2Profile:
+                purpose = profile.rationale + "."
+                if profile is ARGON2_DEFAULT_PROFILE:
+                    purpose += " **The default of** :func:`~Crypto.Protocol.KDF.argon2_hash`."
+                if profile.deprecated:
+                    purpose += " **Deprecated**: " + profile.deprecated
+                lines += [
+                    "   * - ``%s``" % profile.name,
+                    "     - %d" % profile.time_cost,
+                    "     - %s" % memory(profile.memory_cost),
+                    "     - %d" % profile.lanes,
+                    "     - %s" % purpose,
+                    "",
+                    "       %s" % source_link(profile.source),
+                ]
+            container = nodes.container()
+            self.state.nested_parse(StringList(lines), self.content_offset, container)
+            return container.children
+
+    return Argon2ProfilesTable
+
+
+def _argon2_profile_reference(app, env, node, contnode):
+    """``Argon2Profile`` is documented by its table of profiles, not as a class:
+    a reference to it (for instance, the type of a parameter) points to the table."""
+
+    if node.get("refdomain") != "py" or node.get("reftarget", "").split(".")[-1] != "Argon2Profile":
+        return None
+    from sphinx.util.nodes import make_refnode
+
+    docname, labelid, _ = env.get_domain("std").labels["argon2_profiles"]
+    return make_refnode(app.builder, node["refdoc"], docname, labelid, contnode)
+
+
 def setup(app):
+    app.connect("missing-reference", _argon2_profile_reference)
     app.connect("autodoc-process-signature", _hide_cipher_mode_signature, priority=400)
     _lower_search_priority_of_cipher_modes()
+    app.add_directive("argon2-profiles", _argon2_profiles_directive())

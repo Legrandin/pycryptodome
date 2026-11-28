@@ -9,10 +9,10 @@
       - AES-GCM
       - :doc:`/src/guides/symmetric`
     * - Encrypt data with a password
-      - scrypt + AES-GCM
+      - Argon2id + AES-GCM
       - :ref:`Work with passwords <guide_passwords>`
     * - Store and check users' passwords
-      - bcrypt
+      - Argon2id
       - :ref:`Work with passwords <guide_passwords>`
     * - Encrypt data for a recipient's public key
       - HPKE
