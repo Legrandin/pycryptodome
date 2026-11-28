@@ -190,7 +190,8 @@ Alternatives to Argon2
       user_input = "correct horse battery staple"
       candidate = PBKDF2(user_input, salt, dkLen=32,
                          count=600_000, hmac_hash_module=SHA256)
-      assert hmac.compare_digest(candidate, h)
+      if not hmac.compare_digest(candidate, h):
+          raise ValueError("Incorrect password")
 
 Protect a private key with a password
 -------------------------------------
