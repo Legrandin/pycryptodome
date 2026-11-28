@@ -410,7 +410,7 @@ def _argon2_profiles_directive():
                 if profile.deprecated:
                     purpose += " **Deprecated**: " + profile.deprecated
                 lines += [
-                    "   * - :attr:`~Crypto.Protocol.KDF.Argon2Profile.%s`" % profile.name,
+                    "   * - ``%s``" % profile.name,
                     "     - %d" % profile.time_cost,
                     "     - %s" % memory(profile.memory_cost),
                     "     - %d" % profile.lanes,
@@ -425,7 +425,20 @@ def _argon2_profiles_directive():
     return Argon2ProfilesTable
 
 
+def _argon2_profile_reference(app, env, node, contnode):
+    """``Argon2Profile`` is documented by its table of profiles, not as a class:
+    a reference to it (for instance, the type of a parameter) points to the table."""
+
+    if node.get("refdomain") != "py" or node.get("reftarget", "").split(".")[-1] != "Argon2Profile":
+        return None
+    from sphinx.util.nodes import make_refnode
+
+    docname, labelid, _ = env.get_domain("std").labels["argon2_profiles"]
+    return make_refnode(app.builder, node["refdoc"], docname, labelid, contnode)
+
+
 def setup(app):
+    app.connect("missing-reference", _argon2_profile_reference)
     app.connect("autodoc-process-signature", _hide_cipher_mode_signature, priority=400)
     _lower_search_priority_of_cipher_modes()
     app.add_directive("argon2-profiles", _argon2_profiles_directive())

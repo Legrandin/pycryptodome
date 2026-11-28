@@ -50,13 +50,21 @@ The salt is not secret, and it is stored next to the ciphertext.
 A new random salt for each encryption also means a new key,
 so a random nonce never risks being repeated.
 
-Choosing the parameters for encryption
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Choosing the parameters for key derivation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The profile sets the memory and the time that each guess costs, to you and to an attacker:
-choose the strongest one that is acceptable for your users and your hardware,
-and measure it on the slowest machine that will run the code
-(see the :ref:`table of profiles <argon2_func>`).
+Argon2id has several parameters: the memory, the number of passes over it,
+and the number of lanes (which can be computed in parallel).
+Together, they set the memory and the time that each guess costs, to you and to an attacker,
+and choosing them can be daunting.
+For this reason, ``Argon2Profile`` offers *profiles*:
+sets of parameters recommended by RFC 9106, OWASP and libsodium
+(see the :ref:`table of profiles <argon2_profiles>`).
+They exist only for Argon2: with other functions, like scrypt or PBKDF2,
+you choose each parameter yourself.
+
+Choose the strongest profile that is acceptable for your users and your hardware,
+and measure it on the slowest machine that will run the code.
 For instance:
 
 * ``RFC9106_2021_64MIB`` (64 MiB) when the delay must stay short;
@@ -111,7 +119,7 @@ It accepts passwords of any length.
 Choosing the parameters
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-Pass a ``profile`` (see the :ref:`table of profiles <argon2_func>`) or the costs.
+Pass a ``profile`` (see the :ref:`table of profiles <argon2_profiles>`) or the costs.
 For instance, on a server with many concurrent logins and little memory:
 
 .. code-block:: python

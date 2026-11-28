@@ -100,8 +100,10 @@ To derive several keys, derive one longer key and split it::
                   profile=Argon2Profile.RFC9106_2021_64MIB)
     enc_key, mac_key = keys[:32], keys[32:]
 
-Choosing the parameters
-~~~~~~~~~~~~~~~~~~~~~~~
+.. _argon2_profiles:
+
+Choosing the Argon2 parameters
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Argon2 has three costs:
 
@@ -109,8 +111,7 @@ Argon2 has three costs:
 * ``time_cost`` (*t*): the number of passes over the memory;
 * ``lanes`` (*p*): the number of lanes that the memory is divided into.
 
-They are easier to choose from a *profile*: a member of
-:class:`Argon2Profile <Crypto.Protocol.KDF.Argon2Profile>`,
+They are easier to choose from a *profile*: a member of ``Argon2Profile``,
 named after the document that recommends it, and the year:
 
 .. argon2-profiles::
@@ -194,18 +195,6 @@ see :ref:`the limits<pkcs8_limits>`.
     :members:
     :undoc-members:
     :member-order: bysource
-
-.. autoclass:: Crypto.Protocol.KDF.Argon2Profile
-    :members: RFC9106_2021_2GIB, RFC9106_2021_64MIB, OWASP_2023_19MIB,
-              LIBSODIUM_2017_INTERACTIVE, LIBSODIUM_2017_MODERATE, LIBSODIUM_2017_SENSITIVE
-    :member-order: bysource
-
-.. autoclass:: Crypto.Protocol.KDF.Argon2Params
-    :members:
-    :member-order: bysource
-
-.. autodata:: Crypto.Protocol.KDF.ARGON2_DEFAULT_PROFILE
-    :no-value:
 
 .. autofunction:: Crypto.Protocol.KDF.argon2
 .. autofunction:: Crypto.Protocol.KDF.argon2_hash

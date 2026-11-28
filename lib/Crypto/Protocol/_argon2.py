@@ -647,8 +647,9 @@ def argon2_hash(
     It is compatible with most other implementations of Argon2.
 
     Without a ``profile`` and without costs, the parameters are those of
-    :data:`ARGON2_DEFAULT_PROFILE`, currently ``Argon2Profile.RFC9106_2021_64MIB``
-    (Argon2id, 3 passes, 64 MiB, 4 lanes). Each explicit parameter overrides
+    the default profile, currently ``Argon2Profile.RFC9106_2021_64MIB``
+    (Argon2id, 3 passes, 64 MiB, 4 lanes): a future version may choose
+    a stronger one, and the hashes made before can still be checked. Each explicit parameter overrides
     the same item of the profile (or of the default profile).
 
     Args:
