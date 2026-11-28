@@ -11,6 +11,7 @@
 # serve to show the default.
 
 import os
+import re
 import sys
 
 # Modules to document with autodoc are in another directory
@@ -388,6 +389,14 @@ def _argon2_profiles_directive():
             return "%d MiB" % (kib // 1024)
         return "%d KiB" % kib
 
+    def source_link(source):
+        # "Some document (https://...)" becomes a hyperlink (an anonymous one,
+        # since several profiles have the same source)
+        match = re.fullmatch(r"(.*?)\s*\((https?://[^)\s]+)\)", source)
+        if match is None:
+            return source
+        return "`%s <%s>`__" % match.groups()
+
     class Argon2ProfilesTable(Directive):
         has_content = False
 
@@ -416,7 +425,7 @@ def _argon2_profiles_directive():
                     "     - %d" % profile.lanes,
                     "     - %s" % purpose,
                     "",
-                    "       %s" % profile.source,
+                    "       %s" % source_link(profile.source),
                 ]
             container = nodes.container()
             self.state.nested_parse(StringList(lines), self.content_offset, container)

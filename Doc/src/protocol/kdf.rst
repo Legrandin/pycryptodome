@@ -10,38 +10,6 @@ This is typically done to insulate the secondary keys from each other,
 to avoid that leakage of a secondary key compromises the security of the
 master key, or to thwart attacks on pass phrases (e.g. via rainbow tables).
 
-PBKDF2
-+++++++
-
-PBKDF2 is the most widespread algorithm for deriving keys from a password,
-originally defined in version 2.0 of the PKCS#5 standard or in `RFC2898 <https://www.ietf.org/rfc/rfc2898.txt>`_.
-
-It is computationally expensive (a property that can be tuned via the ``count`` parameter) so as to thwart dictionary and rainbow tables attacks.
-However, it uses a very limited amount of RAM which makes it insufficiently
-protected against advanced and motivated adversaries that can leverage GPUs.
-
-New applications and protocols should use :ref:`Argon2id <argon2_func>` instead.
-
-Always pass the ``count`` and ``hmac_hash_module`` parameters: their defaults
-(1000 iterations and HMAC-SHA1) are weak, deprecated (they emit a :class:`DeprecationWarning`),
-and will be removed.
-
-For example, if you need to derive two AES256 keys::
-
-    from Crypto.Protocol.KDF import PBKDF2
-    from Crypto.Hash import SHA512
-    from Crypto.Random import get_random_bytes
-
-    password = b'my super secret'
-    salt = get_random_bytes(16)
-    keys = PBKDF2(password, salt, 64, count=1000000, hmac_hash_module=SHA512)
-    key1 = keys[:32]
-    key2 = keys[32:]
-
-.. _pbkdf2_func:
-
-.. autofunction:: Crypto.Protocol.KDF.PBKDF2
-
 .. _argon2_func:
 
 Argon2
@@ -62,7 +30,7 @@ Argon2id combines the two.
 
 The module offers three functions:
 
-* :func:`argon2() <Crypto.Protocol.KDF.argon2>` derives keys from a password, like :func:`~Crypto.Protocol.KDF.scrypt`;
+* :func:`argon2() <Crypto.Protocol.KDF.argon2>` derives keys from a password, like :func:`~Crypto.Protocol.KDF.scrypt` or :func:`~Crypto.Protocol.KDF.PBKDF2`;
 * :func:`argon2_hash() <Crypto.Protocol.KDF.argon2_hash>` and
   :func:`argon2_check() <Crypto.Protocol.KDF.argon2_check>` store and check passwords,
   like :func:`~Crypto.Protocol.KDF.bcrypt` and :func:`~Crypto.Protocol.KDF.bcrypt_check`, in the PHC string format
@@ -109,7 +77,8 @@ Argon2 has three costs:
 
 * ``memory_cost`` (*m*): the memory, in **KiB**;
 * ``time_cost`` (*t*): the number of passes over the memory;
-* ``lanes`` (*p*): the number of lanes that the memory is divided into.
+* ``lanes`` (*p*): the degree of parallelism: the memory is divided into *p* lanes,
+  which can be computed at the same time (with ``threads``).
 
 They are easier to choose from a *profile*: a member of ``Argon2Profile``,
 named after the document that recommends it, and the year:
@@ -234,6 +203,38 @@ with 4 threads, scrypt needs 4 times as much memory as with one.
 
 .. autofunction:: Crypto.Protocol.KDF.scrypt
 
+
+PBKDF2
++++++++
+
+PBKDF2 is the most widespread algorithm for deriving keys from a password,
+originally defined in version 2.0 of the PKCS#5 standard or in `RFC2898 <https://www.ietf.org/rfc/rfc2898.txt>`_.
+
+It is computationally expensive (a property that can be tuned via the ``count`` parameter) so as to thwart dictionary and rainbow tables attacks.
+However, it uses a very limited amount of RAM which makes it insufficiently
+protected against advanced and motivated adversaries that can leverage GPUs.
+
+New applications and protocols should use :ref:`Argon2id <argon2_func>` instead.
+
+Always pass the ``count`` and ``hmac_hash_module`` parameters: their defaults
+(1000 iterations and HMAC-SHA1) are weak, deprecated (they emit a :class:`DeprecationWarning`),
+and will be removed.
+
+For example, if you need to derive two AES256 keys::
+
+    from Crypto.Protocol.KDF import PBKDF2
+    from Crypto.Hash import SHA512
+    from Crypto.Random import get_random_bytes
+
+    password = b'my super secret'
+    salt = get_random_bytes(16)
+    keys = PBKDF2(password, salt, 64, count=1000000, hmac_hash_module=SHA512)
+    key1 = keys[:32]
+    key2 = keys[32:]
+
+.. _pbkdf2_func:
+
+.. autofunction:: Crypto.Protocol.KDF.PBKDF2
 
 bcrypt
 +++++++
