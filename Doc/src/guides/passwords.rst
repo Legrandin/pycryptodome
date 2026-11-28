@@ -100,9 +100,10 @@ the password typed at login against it:
     # At registration: store the hash (it includes the salt and the parameters)
     stored_hash = argon2_hash("correct horse battery staple")
 
-    # At login
+    # At login, with the password that the user typed
+    user_input = "correct horse battery staple"
     try:
-        argon2_check("correct horse battery staple", stored_hash)
+        argon2_check(user_input, stored_hash)
         print("Welcome back")
     except ValueError:
         print("Incorrect password")
@@ -145,7 +146,10 @@ Alternatives to Argon2
       from Crypto.Protocol.KDF import bcrypt, bcrypt_check
 
       stored_hash = bcrypt("correct horse battery staple", cost=12)
-      bcrypt_check("correct horse battery staple", stored_hash)   # ValueError if wrong
+
+      # At login, with the password that the user typed
+      user_input = "correct horse battery staple"
+      bcrypt_check(user_input, stored_hash)   # ValueError if wrong
 
   The ``cost`` doubles the time at each step: 12 takes a fraction of a second.
   bcrypt only accepts passwords of up to 72 bytes, without the zero byte.
@@ -160,7 +164,10 @@ Alternatives to Argon2
           return b64encode(SHA256.new(password.encode()).digest())
 
       stored_hash = bcrypt(prehash("a very long passphrase " * 10), cost=12)
-      bcrypt_check(prehash("a very long passphrase " * 10), stored_hash)
+
+      # At login
+      user_input = "a very long passphrase " * 10
+      bcrypt_check(prehash(user_input), stored_hash)
 
 * **You must comply with FIPS 140**, which only approves PBKDF2.
   It is the weakest option, because it needs no memory:
@@ -179,8 +186,9 @@ Alternatives to Argon2
       h = PBKDF2("correct horse battery staple", salt, dkLen=32,
                  count=600_000, hmac_hash_module=SHA256)
 
-      # At login, with the stored salt and h
-      candidate = PBKDF2("correct horse battery staple", salt, dkLen=32,
+      # At login, with the stored salt and h, and the password that the user typed
+      user_input = "correct horse battery staple"
+      candidate = PBKDF2(user_input, salt, dkLen=32,
                          count=600_000, hmac_hash_module=SHA256)
       assert hmac.compare_digest(candidate, h)
 

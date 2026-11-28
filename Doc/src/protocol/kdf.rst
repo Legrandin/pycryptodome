@@ -3,12 +3,19 @@ Key Derivation Functions
 
 This module contains a collection of standard key derivation functions.
 
-A key derivation function derives one or more secondary secret keys from
-one primary secret (a master key or a pass phrase).
+A key derivation function (KDF) turns a secret into one or more keys.
+What it needs to do depends on that secret:
 
-This is typically done to insulate the secondary keys from each other,
-to avoid that leakage of a secondary key compromises the security of the
-master key, or to thwart attacks on pass phrases (e.g. via rainbow tables).
+* **From a password**, which is short and easy to guess:
+  :ref:`Argon2 <argon2_func>`, :ref:`scrypt <scrypt_func>`, :ref:`PBKDF2 <pbkdf2_func>`
+  and :ref:`bcrypt <bcrypt_func>` are slow on purpose, and the best ones also need
+  a lot of memory, so that each guess is expensive for an attacker.
+  A random salt also makes sure the attacker cannot reuse work across passwords,
+  for instance with precomputed tables.
+* **From a strong key**, like a master key or the result of a key agreement:
+  :ref:`HKDF <hkdf>` and :ref:`SP 800-108 <sp800-108-counter>` are fast, and they derive
+  independent keys for different purposes. If one of them leaks, the master key
+  and the other keys stay safe.
 
 .. _argon2_func:
 
@@ -36,20 +43,6 @@ The module offers three functions:
   like :func:`~Crypto.Protocol.KDF.bcrypt` and :func:`~Crypto.Protocol.KDF.bcrypt_check`, in the PHC string format
   (``$argon2id$v=19$m=65536,t=3,p=4$...``) used by most other implementations.
 
-To store a password, and check it later::
-
-    from Crypto.Protocol.KDF import argon2_check, argon2_hash
-
-    stored = argon2_hash("correct horse battery staple")
-    # b'$argon2id$v=19$m=65536,t=3,p=4$...$...'
-
-    try:
-        argon2_check("correct horse battery staple", stored)
-    except ValueError:
-        print("Incorrect password")
-
-The hash contains the parameters and the random salt: you only need to store it.
-
 To derive a key, for instance to encrypt a file::
 
     from Crypto.Protocol.KDF import Argon2Profile, argon2
@@ -67,6 +60,22 @@ To derive several keys, derive one longer key and split it::
     keys = argon2("correct horse battery staple", 64, salt=salt,
                   profile=Argon2Profile.RFC9106_2021_64MIB)
     enc_key, mac_key = keys[:32], keys[32:]
+
+To store a password, and check it later::
+
+    from Crypto.Protocol.KDF import argon2_check, argon2_hash
+
+    stored = argon2_hash("correct horse battery staple")
+    # b'$argon2id$v=19$m=65536,t=3,p=4$...$...'
+
+    # Later, to check the password that the user typed
+    user_input = "correct horse battery staple"
+    try:
+        argon2_check(user_input, stored)
+    except ValueError:
+        print("Incorrect password")
+
+The hash contains the parameters and the random salt: you only need to store it.
 
 .. _argon2_profiles:
 
@@ -165,6 +174,9 @@ terabytes of memory or hours of work. :func:`~Crypto.Protocol.KDF.argon2_check` 
   That is less than a minute on one core of a recent laptop.
 
 See :ref:`the limits<pkcs8_limits>`.
+
+API
+~~~
 
 .. autoclass:: Crypto.Protocol.KDF.Argon2Variant
     :members:
