@@ -16,7 +16,7 @@ import struct
 import threading
 import warnings
 from hmac import compare_digest
-from typing import Any, Literal, NamedTuple, Optional, Union, overload
+from typing import Any, NamedTuple, Optional, Union
 
 from Crypto import KdfIterationLimitError, KdfMemoryLimitError
 from Crypto.Hash import BLAKE2b
@@ -469,7 +469,6 @@ def _argon2_raw(
     return _h_prime(get_raw_buffer(final), tag_len)
 
 
-@overload
 def argon2(
     password: Union[str, Buffer],
     key_len: int,
@@ -482,45 +481,9 @@ def argon2(
     variant: Optional[Argon2Variant] = None,
     secret: Optional[Buffer] = None,
     associated_data: Optional[Buffer] = None,
-    num_keys: Literal[1] = 1,
     threads: int = 1,
-) -> bytes: ...
-
-
-@overload
-def argon2(
-    password: Union[str, Buffer],
-    key_len: int,
-    *,
-    salt: Buffer,
-    profile: Optional[Argon2Profile] = None,
-    time_cost: Optional[int] = None,
-    memory_cost: Optional[int] = None,
-    lanes: Optional[int] = None,
-    variant: Optional[Argon2Variant] = None,
-    secret: Optional[Buffer] = None,
-    associated_data: Optional[Buffer] = None,
-    num_keys: int,
-    threads: int = 1,
-) -> Union[bytes, list[bytes]]: ...
-
-
-def argon2(
-    password: Union[str, Buffer],
-    key_len: int,
-    *,
-    salt: Buffer,
-    profile: Optional[Argon2Profile] = None,
-    time_cost: Optional[int] = None,
-    memory_cost: Optional[int] = None,
-    lanes: Optional[int] = None,
-    variant: Optional[Argon2Variant] = None,
-    secret: Optional[Buffer] = None,
-    associated_data: Optional[Buffer] = None,
-    num_keys: int = 1,
-    threads: int = 1,
-) -> Union[bytes, list[bytes]]:
-    """Derive one or more keys from a password with Argon2 (`RFC 9106`_).
+) -> bytes:
+    """Derive a key from a password with Argon2 (`RFC 9106`_).
 
     The cost of the derivation comes from a ``profile``
     (a member of :class:`Argon2Profile`),
@@ -532,7 +495,9 @@ def argon2(
         The secret password or pass phrase.
         A string is encoded as UTF-8.
      key_len (integer):
-        The length in bytes of each derived key.
+        The length in bytes of the derived key, from 4 to :math:`2^{32}-1`.
+        To derive several keys, derive one long key and split it:
+        for instance, two keys of 32 bytes from one of 64 bytes.
      salt (bytes):
         A value that does not need to be secret, but that should be
         randomly chosen for each password: 16 bytes are recommended.
@@ -557,9 +522,6 @@ def argon2(
         An optional secret key (*K*), for instance a pepper kept apart from the salts.
      associated_data (bytes):
         Optional associated data (*X*), which is bound to the derived key.
-     num_keys (integer):
-        The number of keys to derive. Every key is ``key_len`` bytes long.
-        By default, only 1 key is generated.
      threads (integer):
         The maximum number of threads that compute the lanes in parallel
         (default: 1, no extra threads; 0 for all CPU cores).
@@ -567,7 +529,7 @@ def argon2(
         The output does not depend on the number of threads.
 
     Return:
-        A byte string, or a list of ``num_keys`` byte strings.
+        The derived key, as a byte string.
 
     Raises:
         TypeError: if a parameter has the wrong type, or if neither a profile
@@ -585,20 +547,11 @@ def argon2(
         raise ValueError("The salt must be at least %d bytes long" % _MIN_SALT_LEN)
     secret_b = _check_bytes("secret", b"" if secret is None else secret)
     ad_b = _check_bytes("associated_data", b"" if associated_data is None else associated_data)
-    _check_int("key_len", key_len, 1, _MAX_U32)
-    _check_int("num_keys", num_keys, 1, _MAX_U32)
-    tag_len = key_len * num_keys
-    if not _MIN_TAG_LEN <= tag_len <= _MAX_U32:
-        raise ValueError(
-            "The total length of the keys must be between %d and %d bytes" % (_MIN_TAG_LEN, _MAX_U32)
-        )
+    _check_int("key_len", key_len, _MIN_TAG_LEN, _MAX_U32)
 
-    tag = _argon2_raw(
-        password_b, salt_b, tag_len, variant, time_cost, memory_cost, lanes, secret_b, ad_b, threads
+    return _argon2_raw(
+        password_b, salt_b, key_len, variant, time_cost, memory_cost, lanes, secret_b, ad_b, threads
     )
-    if num_keys == 1:
-        return tag
-    return [tag[i : i + key_len] for i in range(0, tag_len, key_len)]
 
 
 def _b64encode(data: bytes) -> bytes:

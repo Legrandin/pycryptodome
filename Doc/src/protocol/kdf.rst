@@ -95,6 +95,12 @@ To derive a key, for instance to encrypt a file::
 You need the same salt (and the same parameters) to derive the same key again,
 so store the salt with the encrypted data.
 
+To derive several keys, derive one longer key and split it::
+
+    keys = argon2("correct horse battery staple", 64, salt=salt,
+                  profile=Argon2Profile.RFC9106_2021_64MIB)
+    enc_key, mac_key = keys[:32], keys[32:]
+
 Choosing the parameters
 ~~~~~~~~~~~~~~~~~~~~~~~
 

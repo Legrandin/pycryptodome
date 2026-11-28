@@ -78,15 +78,16 @@ class TestRFC9106:
         )
         assert tag.hex() == self.tags[V.ARGON2ID]
 
-    def test_num_keys(self):
+    def test_no_num_keys(self):
         params = {"salt": b"\x02" * 16, "secret": b"\x03" * 8, "associated_data": b"\x04" * 12}
         params.update(time_cost=3, memory_cost=32, lanes=4)
-        keys = argon2(b"\x01" * 32, 8, num_keys=4, **params)
-        assert keys == [bytes.fromhex(self.tags[V.ARGON2ID])[i : i + 8] for i in range(0, 32, 8)]
-        assert argon2(b"\x01" * 32, 32, num_keys=1, **params).hex() == self.tags[V.ARGON2ID]
-        # A tag of 64 bytes is not 2 tags of 32
-        two = argon2(b"\x01" * 32, 32, num_keys=2, **params)
-        assert two[0] != bytes.fromhex(self.tags[V.ARGON2ID])
+        # Several keys come from splitting one long key
+        with pytest.raises(TypeError):
+            argon2(b"\x01" * 32, 32, num_keys=2, **params)
+        # The length is part of the result: the first 32 bytes of a key of 64 bytes
+        # are not the key of 32 bytes
+        long_key = argon2(b"\x01" * 32, 64, **params)
+        assert long_key[:32] != bytes.fromhex(self.tags[V.ARGON2ID])
 
 
 @pytest.mark.usefixtures("argon2_implementation")
@@ -445,12 +446,9 @@ class TestParameters:
     def test_tag_length(self):
         assert len(argon2("pw", 4, **self.common)) == 4
         assert len(argon2("pw", 1000, **self.common)) == 1000
-        assert len(argon2("pw", 2, num_keys=2, **self.common)[0]) == 2
-        for key_len, num_keys in ((3, 1), (1, 3), (0, 10)):
+        for key_len in (3, 0, -1, 2**32):
             with pytest.raises(ValueError):
-                argon2("pw", key_len, num_keys=num_keys, **self.common)
-        with pytest.raises(ValueError):
-            argon2("pw", 32, num_keys=0, **self.common)
+                argon2("pw", key_len, **self.common)
 
     def test_salt(self):
         params = dict(self.common)
@@ -470,7 +468,7 @@ class TestParameters:
         with pytest.raises(TypeError):
             argon2_hash("pw", P.OWASP_2023_19MIB)
 
-    @pytest.mark.parametrize("name", ["time_cost", "memory_cost", "lanes", "key_len", "num_keys"])
+    @pytest.mark.parametrize("name", ["time_cost", "memory_cost", "lanes", "key_len"])
     def test_integer_types(self, name):
         for bad in (True, 32.0, "32"):
             params = dict(self.common)
