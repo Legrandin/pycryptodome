@@ -21,7 +21,7 @@ This is an example::
     >>> keccak_hash.update(b'Some data')
     >>> print(keccak_hash.hexdigest())
 
-.. _Keccak: http://www.keccak.noekeon.org/Keccak-specifications.pdf
+.. _Keccak: https://keccak.team/obsolete/Keccak-specifications.pdf
 .. _FIPS 202: http://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.202.pdf
 
 .. automodule:: Crypto.Hash.keccak
