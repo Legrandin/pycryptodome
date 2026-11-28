@@ -159,6 +159,29 @@ With ``threads=0``, Argon2 uses as many threads as the CPU cores available to th
 The output does not depend on the number of threads, and all threads share
 the same memory.
 
+A pepper and associated data
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+:func:`~Crypto.Protocol.KDF.argon2_hash` and :func:`~Crypto.Protocol.KDF.argon2_check`
+accept two optional inputs, which are not stored in the hash,
+so you must pass the same values to both:
+
+* ``secret``: a key (a *pepper*), the same for all the users, kept outside
+  of the database (for instance, in a secrets manager). A stolen database
+  is useless without it;
+* ``associated_data``: data that binds the hash to its context, for instance
+  the immutable identifier of the user. A hash copied from one account
+  to another does not match there. Do not use a value that can change,
+  like a user name or an email address: the password could no longer be checked.
+
+::
+
+    stored = argon2_hash(password, secret=pepper, associated_data=user_id)
+    argon2_check(password, stored, secret=pepper, associated_data=user_id)
+
+A wrong or missing value fails as an incorrect password does.
+Few other implementations of Argon2 can check a hash that uses either of them.
+
 Hashes from untrusted sources
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

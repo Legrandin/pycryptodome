@@ -620,6 +620,7 @@ def argon2_hash(
     salt: Optional[Buffer] = None,
     hash_len: Optional[int] = None,
     secret: Optional[Buffer] = None,
+    associated_data: Optional[Buffer] = None,
     threads: int = 1,
 ) -> bytes:
     """Hash a password with Argon2, for storage.
@@ -657,6 +658,13 @@ def argon2_hash(
       secret (bytes):
         An optional secret key (a pepper). It is not stored in the hash:
         :func:`argon2_check` needs it too.
+      associated_data (bytes):
+        Optional associated data, which binds the hash to a context:
+        for instance, the immutable identifier of the user, so that the hash
+        cannot be copied to another account. It is not stored in the hash:
+        :func:`argon2_check` needs the same value, and a value that changes
+        (like a user name) makes the password impossible to check.
+        Few other libraries can check a hash with associated data or a secret.
       threads (integer):
         The maximum number of threads (default: 1; 0 for all CPU cores).
         It does not change the result.
@@ -685,6 +693,7 @@ def argon2_hash(
         hash_len = base.key_len
     hash_len = _check_int("hash_len", hash_len, _MIN_TAG_LEN, _MAX_U32)
     secret_b = _check_bytes("secret", b"" if secret is None else secret)
+    ad_b = _check_bytes("associated_data", b"" if associated_data is None else associated_data)
 
     tag = _argon2_raw(
         _password_bytes(password),
@@ -695,7 +704,7 @@ def argon2_hash(
         memory_cost,
         lanes,
         secret_b,
-        b"",
+        ad_b,
         threads,
     )
     params = b"m=%d,t=%d,p=%d" % (memory_cost, time_cost, lanes)
@@ -730,6 +739,7 @@ def argon2_check(
     argon2_hash: Union[bytes, bytearray, str],
     *,
     secret: Optional[Buffer] = None,
+    associated_data: Optional[Buffer] = None,
     max_memory: Optional[int] = None,
     max_cost: Optional[int] = None,
     threads: int = 1,
@@ -750,6 +760,9 @@ def argon2_check(
         Only version 19 (``v=19``) of Argon2 is supported.
       secret (bytes):
         The secret key (pepper) used to create the hash, if any.
+      associated_data (bytes):
+        The associated data used to create the hash, if any.
+        A different value fails as an incorrect password does.
       max_memory (integer):
         The maximum memory, in **bytes**, that the hash may need.
         The default value is None (256 MiB). Set it to ``0`` to disable the check.
@@ -816,6 +829,7 @@ def argon2_check(
         raise KdfIterationLimitError(_COST_ERROR.format(cost=cost, limit=limit))
 
     secret_b = _check_bytes("secret", b"" if secret is None else secret)
+    ad_b = _check_bytes("associated_data", b"" if associated_data is None else associated_data)
     computed = _argon2_raw(
         _password_bytes(password),
         salt,
@@ -825,7 +839,7 @@ def argon2_check(
         memory_cost,
         lanes,
         secret_b,
-        b"",
+        ad_b,
         threads,
     )
     if not compare_digest(computed, tag):

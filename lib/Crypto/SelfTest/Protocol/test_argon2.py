@@ -245,6 +245,37 @@ class TestPHCStrings:
         with pytest.raises(ValueError, match="Incorrect Argon2 hash"):
             argon2_check("password", stored, secret=b"pepperoni")
 
+    def test_associated_data(self):
+        stored = argon2_hash("password", profile=P.OWASP_2023_19MIB, associated_data=b"user 42")
+        argon2_check("password", stored, associated_data=b"user 42")
+        argon2_check("password", stored, associated_data=bytearray(b"user 42"))
+        for wrong in ({}, {"associated_data": b"user 43"}, {"associated_data": b""}, {"secret": b"user 42"}):
+            with pytest.raises(ValueError, match="Incorrect Argon2 hash"):
+                argon2_check("password", stored, **wrong)
+        # The same tag as argon2() with the same inputs
+        _, _, _, params, salt, tag = stored.split(b"$")
+        assert params == b"m=19456,t=2,p=1"
+        key = argon2(
+            "password",
+            32,
+            salt=base64.b64decode(salt + b"=="),
+            profile=P.OWASP_2023_19MIB,
+            associated_data=b"user 42",
+        )
+        assert base64.b64decode(tag + b"=") == key
+        # Associated data and a secret together
+        stored = argon2_hash("password", profile=P.OWASP_2023_19MIB, secret=b"pepper", associated_data=b"ad")
+        argon2_check("password", stored, secret=b"pepper", associated_data=b"ad")
+        with pytest.raises(ValueError, match="Incorrect Argon2 hash"):
+            argon2_check("password", stored, secret=b"ad", associated_data=b"pepper")
+
+    def test_associated_data_type(self):
+        with pytest.raises(TypeError):
+            argon2_hash("password", profile=P.OWASP_2023_19MIB, associated_data="user 42")  # type: ignore[arg-type]
+        stored = argon2_hash("password", profile=P.OWASP_2023_19MIB)
+        with pytest.raises(TypeError):
+            argon2_check("password", stored, associated_data="user 42")  # type: ignore[arg-type]
+
     def test_default(self):
         stored = argon2_hash("correct horse battery staple")
         assert isinstance(stored, bytes)
