@@ -42,10 +42,8 @@ FAKE_INIT(ARGON2_MODULE)
 #define BLOCK_SIZE      (BLOCK_WORDS*8)
 #define SYNC_POINTS     4       /* The slices of a pass */
 
-/* The types of Argon2 (y) */
-#define ARGON2_D        0
-#define ARGON2_I        1
-#define ARGON2_ID       2
+/* The types of Argon2 (y in RFC 9106): the values are part of the result */
+enum Argon2Type { ARGON2_D = 0, ARGON2_I = 1, ARGON2_ID = 2 };
 
 typedef struct {
     uint64_t v[BLOCK_WORDS];
@@ -59,7 +57,7 @@ typedef struct {
     uint32_t lane_length;   /* q = m' / p */
     uint32_t segment_length;
     uint32_t passes;        /* t */
-    uint32_t type;          /* y */
+    enum Argon2Type type;   /* y */
 } argon2_state;
 
 /**
@@ -417,7 +415,7 @@ EXPORT_SYM int argon2_new(argon2_state **state, uint32_t blocks, uint32_t lanes,
     st->lane_length = blocks / lanes;
     st->segment_length = st->lane_length / SYNC_POINTS;
     st->passes = passes;
-    st->type = type;
+    st->type = (enum Argon2Type)type;   /* checked above */
 
     *state = st;
     return 0;
