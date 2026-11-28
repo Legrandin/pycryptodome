@@ -20,8 +20,7 @@ It is computationally expensive (a property that can be tuned via the ``count`` 
 However, it uses a very limited amount of RAM which makes it insufficiently
 protected against advanced and motivated adversaries that can leverage GPUs.
 
-New applications and protocols should use :ref:`Argon2id <argon2_func>`, :ref:`scrypt <scrypt_func>`
-or :ref:`bcrypt <bcrypt_func>` instead.
+New applications and protocols should use :ref:`Argon2id <argon2_func>` instead.
 
 Always pass the ``count`` and ``hmac_hash_module`` parameters: their defaults
 (1000 iterations and HMAC-SHA1) are weak, deprecated (they emit a :class:`DeprecationWarning`),
@@ -221,6 +220,7 @@ and in `RFC7914 <https://tools.ietf.org/html/rfc7914>`_.
 
 In addition to being computationally expensive, it is also memory intensive and
 therefore more secure against the risk of custom ASICs.
+For new applications, prefer :ref:`Argon2id <argon2_func>`.
 
 Example::
 
@@ -251,8 +251,10 @@ bcrypt
 
 `bcrypt <https://www.usenix.org/legacy/events/usenix99/provos/provos_html/node1.html>`_ is a password hashing function designed by Niels Provos and David Mazières.
 
-In addition to being computationally expensive, it is also memory intensive and
-therefore more secure against the risk of custom ASICs.
+It is computationally expensive, but it only needs about 4 KiB of memory,
+so it is less secure than memory-hard functions against GPUs and custom hardware.
+For new applications, prefer :ref:`argon2_hash() <argon2_func>`, and use bcrypt
+to check existing hashes, or to interoperate with systems that use it.
 
 This implementation only supports bcrypt hashes with prefix ``$2a``.
 
@@ -367,7 +369,7 @@ PBKDF1
 PBKDF1 is an old key derivation function defined in version 2.0 of the PKCS#5 standard (v1.5) or in `RFC2898 <https://www.ietf.org/rfc/rfc2898.txt>`_.
 
 .. warning::
-    Newer applications should use the more secure and versatile :ref:`scrypt <scrypt_func>` instead.
+    Newer applications should use the more secure and versatile :ref:`Argon2id <argon2_func>` instead.
 
 .. _pbkdf1_func:
 

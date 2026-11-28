@@ -199,7 +199,7 @@ Implementation
   AEGIS uses a bitsliced AES round instead, which is constant time.
 * Long messages can be processed on several CPU cores (parameter ``threads``):
   CTR, GCM, GCM-SIV and OCB modes, ChaCha20 and XChaCha20, KangarooTwelve, and scrypt;
-  and so can SLH-DSA key generation and signing (the XMSS and FORS trees).
+  and so can Argon2 (the lanes) and SLH-DSA key generation and signing (the XMSS and FORS trees).
 
 These CPU extensions are used when present:
 

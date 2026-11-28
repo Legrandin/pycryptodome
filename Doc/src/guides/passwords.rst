@@ -15,17 +15,17 @@ so that the work of the attacker cannot be reused across passwords.
 Encrypt data with a password
 ----------------------------
 
-Derive a key from the password with :ref:`scrypt <scrypt_func>`,
+Derive a key from the password with :ref:`Argon2id <argon2_func>`,
 and then encrypt as in :doc:`symmetric`:
 
 .. code-block:: python
 
     from Crypto.Cipher import AES
-    from Crypto.Protocol.KDF import scrypt
+    from Crypto.Protocol.KDF import Argon2Profile, argon2
     from Crypto.Random import get_random_bytes
 
     def derive_key(password: str, salt: bytes) -> bytes:
-        return scrypt(password, salt, key_len=32, N=2**17, r=8, p=1)
+        return argon2(password, 32, salt=salt, profile=Argon2Profile.RFC9106_2021_64MIB)
 
     def encrypt(password: str, plaintext: bytes) -> bytes:
         salt = get_random_bytes(16)
@@ -43,16 +43,6 @@ and then encrypt as in :doc:`symmetric`:
     data = encrypt("correct horse battery staple", b"Attack at dawn")
     assert decrypt("correct horse battery staple", data) == b"Attack at dawn"
 
-You can also derive the key with :ref:`Argon2 <argon2_func>`, in the same way.
-Choose a profile, and keep it: a different profile gives a different key.
-
-.. code-block:: python
-
-    from Crypto.Protocol.KDF import Argon2Profile, argon2
-
-    def derive_key(password: str, salt: bytes) -> bytes:
-        return argon2(password, 32, salt=salt, profile=Argon2Profile.RFC9106_2021_64MIB)
-
 A wrong password makes ``decrypt_and_verify()`` raise ``ValueError``,
 exactly like a modified message.
 
@@ -60,20 +50,33 @@ The salt is not secret, and it is stored next to the ciphertext.
 A new random salt for each encryption also means a new key,
 so a random nonce never risks being repeated.
 
-Choosing the scrypt parameters
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Choosing the parameters for encryption
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The parameter ``N`` sets the cost: scrypt needs ``128 * r * N`` bytes of memory
-(128 MiB with the values above) and it takes proportionally longer.
-Choose the largest value that is acceptable for your users and your hardware,
-and measure it on the slowest machine that will run the code.
-Typical values are:
+The profile sets the memory and the time that each guess costs, to you and to an attacker:
+choose the strongest one that is acceptable for your users and your hardware,
+and measure it on the slowest machine that will run the code
+(see the :ref:`table of profiles <argon2_func>`).
+For instance:
 
-* ``N=2**14`` (16 MiB) for interactive logins, where the delay must stay short;
-* ``N=2**17`` to ``N=2**20`` (128 MiB to 1 GiB) to encrypt files.
+* ``RFC9106_2021_64MIB`` (64 MiB) when the delay must stay short;
+* ``RFC9106_2021_2GIB`` (2 GiB) to encrypt files, if the machines have the memory.
 
-If you might change the parameters in the future,
-store them (or a version number) together with the salt.
+Keep the profile: a different profile gives a different key.
+If you might change it in the future, store its name (or a version number) together with the salt.
+
+To decrypt data protected with :ref:`scrypt <scrypt_func>` (or to interoperate
+with a system that uses it), derive the key in the same way:
+
+.. code-block:: python
+
+    from Crypto.Protocol.KDF import scrypt
+
+    def derive_key(password: str, salt: bytes) -> bytes:
+        return scrypt(password, salt, key_len=32, N=2**17, r=8, p=1)
+
+There, ``N`` sets the cost: scrypt needs ``128 * r * N`` bytes of memory
+(128 MiB with the values above).
 
 Store and check passwords for a login
 -------------------------------------
