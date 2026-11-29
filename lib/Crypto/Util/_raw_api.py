@@ -264,7 +264,6 @@ except ImportError:
         create_string_buffer,
     )
     from ctypes import Array as _Array  # type: ignore[assignment]
-    from ctypes.util import find_library
 
     null_pointer = None
     cached_architecture: list[str] = []
@@ -275,18 +274,25 @@ except ImportError:
         return ctypes.c_ubyte(c)
 
     def load_lib(name: str, cdecl: str) -> Any:
-        if not cached_architecture:
-            # platform.architecture() creates a subprocess, so caching the
-            # result makes successive imports faster.
-            import platform
+        # A bare name (without extension) is searched in the system library path,
+        # except on Windows. The libraries of this package always come with
+        # their full path, so the slow imports of platform (which also imports
+        # subprocess) and ctypes.util happen only for a bare name.
+        if "." not in name:
+            if not cached_architecture:
+                # platform.architecture() creates a subprocess, so caching the
+                # result makes successive imports faster.
+                import platform
 
-            cached_architecture[:] = platform.architecture()
-        _bits, linkage = cached_architecture
-        if "." not in name and not linkage.startswith("Win"):
-            full_name = find_library(name)
-            if full_name is None:
-                raise OSError("Cannot load library '%s'" % name)
-            name = full_name
+                cached_architecture[:] = platform.architecture()
+            _bits, linkage = cached_architecture
+            if not linkage.startswith("Win"):
+                from ctypes.util import find_library
+
+                full_name = find_library(name)
+                if full_name is None:
+                    raise OSError("Cannot load library '%s'" % name)
+                name = full_name
         return CDLL(name)
 
     def get_c_string(c_string: Any) -> bytes:
