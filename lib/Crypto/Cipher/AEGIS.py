@@ -48,11 +48,16 @@ _cproto = """
         int AEGIS_digest(void *state, uint8_t *tag, size_t tag_len);
         """
 
+# The declarations of all the implementations, in one string for all of them:
+# the declarations precompiled for cffi (see Crypto.Util._raw_api_ffi_build)
+# then cover every CPU and platform, whichever implementation is loaded
+_cdecl = "".join(_cproto.replace("AEGIS_", prefix) for prefix in ("AEGIS_", "AEGIS_AESNI_", "AEGIS_ARMV8_"))
+
 
 def _load_lib(name: str, prefix: str) -> Any:
     """Load an AEGIS module, with its functions under the names without prefix"""
 
-    lib = load_pycryptodome_raw_lib(name, _cproto.replace("AEGIS_", prefix))
+    lib = load_pycryptodome_raw_lib(name, _cdecl)
 
     class _Lib:
         pass

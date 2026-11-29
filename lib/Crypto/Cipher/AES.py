@@ -86,9 +86,13 @@ _cproto = """
         int AES_stop_operation(void *state);
         """
 
+# The declarations of all the implementations, in one string for all of them:
+# the declarations precompiled for cffi (see Crypto.Util._raw_api_ffi_build)
+# then cover every CPU and platform, whichever implementation is loaded
+_cdecl = "".join(_cproto.replace("AES", prefix) for prefix in ("AES", "AESNI", "AES_ARMV8"))
 
 # Load portable AES
-_raw_aes_lib = load_pycryptodome_raw_lib("Crypto.Cipher._raw_aes", _cproto)
+_raw_aes_lib = load_pycryptodome_raw_lib("Crypto.Cipher._raw_aes", _cdecl)
 
 
 def _load_aes_hw():
@@ -104,7 +108,7 @@ def _load_aes_hw():
     else:
         return None
     try:
-        lib = load_pycryptodome_raw_lib(name, _cproto.replace("AES", prefix))
+        lib = load_pycryptodome_raw_lib(name, _cdecl)
     # The module may not have been compiled in
     except OSError:
         return None

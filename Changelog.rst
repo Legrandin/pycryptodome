@@ -52,6 +52,11 @@ Resolved issues
 Other changes
 -------------
 * Added the Wycheproof test vectors for PBKDF2 (with HMAC-SHA1, SHA-224, SHA-256, SHA-384 and SHA-512).
+* Faster imports, which matters for short scripts. With ``cffi``, the declarations of the native modules
+  are precompiled (cffi's out-of-line ABI mode), so neither the ``cffi`` package nor ``pycparser`` is imported.
+  With ``ctypes``, ``ctypes.util``, ``platform`` and ``subprocess`` are no longer imported (about 20 ms less).
+* With Python 3.15+, more modules are imported only when they are first used (PEP 810).
+* GH#228: With ``-OO``, PyCryptodome uses ``cffi`` too (instead of falling back to ``ctypes``).
 
 4.6.0 (22 November 2026)
 +++++++++++++++++++++++++++
