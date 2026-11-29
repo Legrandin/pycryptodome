@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import _thread
 import abc
+import binascii
 import os
 import sys
 import threading
@@ -40,6 +41,16 @@ from importlib import machinery
 from typing import Any, Optional, Union
 
 from Crypto.Util._file_system import pycryptodome_filename
+
+
+def _cdecl_digest(cdecl: str) -> int:
+    """Identify C declarations among those precompiled in Crypto.Util._raw_api_ffi.
+
+    It only needs to detect a declaration that changed without the file being
+    regenerated (see Crypto.Util._raw_api_ffi_build): CRC-32 is enough, and
+    binascii is much faster to import than hashlib."""
+    return binascii.crc32(cdecl.encode("utf-8"))
+
 
 # List of file suffixes for Python extensions
 extension_suffixes = machinery.EXTENSION_SUFFIXES
@@ -124,7 +135,7 @@ try:
     # Both FFI objects share the C types, so their pointers are interchangeable.
     _inline_ffi: Any
     try:
-        from Crypto.Util._raw_api_ffi import cdecls as _precompiled_cdecls
+        from Crypto.Util._raw_api_ffi import cdecl_digests as _precompiled_digests
         from Crypto.Util._raw_api_ffi import ffi
 
         _inline_ffi = None
@@ -132,8 +143,9 @@ try:
         # This cffi does not support the format of the precompiled declarations,
         # so they are all parsed with pycparser. From version 2.18 to 2.23,
         # pycparser fails when Python runs with -OO (PYTHONOPTIMIZE=2), which strips
-        # the docstrings: in that case, fall back to ctypes. PyPy ships with
-        # a version of pycparser that works.
+        # the docstrings: in that case, fall back to ctypes. PyPy cannot (its ctypes
+        # has no pythonapi), and before PyPy 8.0 its own copy of pycparser has the
+        # same bug: there, -OO only works with the precompiled declarations.
         # See https://github.com/Legrandin/pycryptodome/issues/228
         if not _is_pypy and sys.flags.optimize == 2:
             raise ImportError("CFFI with optimize=2 fails due to pycparser bug.")
@@ -141,7 +153,7 @@ try:
         import cffi
 
         ffi = _inline_ffi = cffi.FFI()
-        _precompiled_cdecls = frozenset()
+        _precompiled_digests = frozenset()
 
     null_pointer: Any = ffi.NULL
 
@@ -196,7 +208,7 @@ try:
 
         global _inline_ffi
 
-        precompiled = cdecl in _precompiled_cdecls
+        precompiled = _cdecl_digest(cdecl) in _precompiled_digests
         if precompiled:
             lib_ffi = ffi
         else:
