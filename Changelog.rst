@@ -25,6 +25,10 @@ Resolved issues
   for an unsupported OpenSSH key type starting with ``ecdsa-sha2-``.
 * ``DSA.construct()``, ``DSA.import_key()`` and ``DSA.generate()`` (with ``domain``) raise ``ValueError``
   (instead of ``ZeroDivisionError``) when ``q`` or ``p`` is 0.
+* DSA keys are limited to ``p`` and ``q`` of 16384 bits, as RSA keys:
+  ``DSA.construct()`` and ``DSA.import_key()`` raise ``ValueError`` for larger ones,
+  and for a ``q`` that is not smaller than ``p``, before the primality tests.
+  A large public key from an untrusted source could take minutes to import.
 * ``RSA.import_key()`` and ``DSA.import_key()`` raise ``ValueError`` (instead of ``IndexError``)
   for an OpenSSH public key with missing components.
 * GH#493: ``DSS`` in mode ``'fips-186-3'`` with a DSA key raises ``ValueError`` (instead of ``AttributeError``)

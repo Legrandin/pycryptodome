@@ -117,6 +117,23 @@ class TestDSA:
         with pytest.raises(ValueError):
             self.dsa.construct(tup)
 
+    def test_max_modulus(self):
+        # p and q of 16384 bits are accepted (without the consistency check), one bit more is not
+        big = (1 << 16383) + 1
+        key = self.dsa.construct((2, 2, big, big), consistency_check=False)
+        assert key.p.bit_length() == 16384
+        for check in (True, False):
+            with pytest.raises(ValueError, match=r"\(p\) is larger than 16384 bits"):
+                self.dsa.construct((2, 2, (1 << 16384) + 1, 11), consistency_check=check)
+            with pytest.raises(ValueError, match=r"\(q\) is larger than 16384 bits"):
+                self.dsa.construct((2, 2, 23, (1 << 16384) + 1), consistency_check=check)
+        # q must be smaller than p (it is checked before the primality tests)
+        with pytest.raises(ValueError, match="Invalid DSA key components"):
+            self.dsa.construct((2, 2, 23, big))
+        # The sizes of the domain parameters are checked first too
+        with pytest.raises(ValueError, match="Mismatch between size of modulus"):
+            self.dsa.generate(1024, domain=(big, big, 2))
+
     def test_construct_bad_public_key(self):
         (g, p, q) = (bytes_to_long(a2b_hex(param)) for param in (self.g, self.p, self.q))
 

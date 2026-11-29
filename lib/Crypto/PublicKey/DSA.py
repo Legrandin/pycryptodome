@@ -83,6 +83,12 @@ Int = Union[int, Integer]
 #
 
 
+# The largest modulus p (and subgroup order q) accepted, in bits, as for RSA.
+# The cost of the checks and of the operations grows quickly with the size,
+# and a public key may come from anyone.
+_MAX_MODULUS_BITS = 16384
+
+
 class DsaKey:
     r"""Class defining an actual DSA key.
     Do not instantiate directly.
@@ -474,7 +480,20 @@ def generate(
 
     if domain:
         p, q, g = map(Integer, domain)
+    else:
+        p, q, g, _ = _generate_domain(bits, randfunc)
 
+    # The sizes first: they bound the cost of the checks on the domain parameters
+    L = p.size_in_bits()
+    N = q.size_in_bits()
+
+    if bits != L:
+        raise ValueError("Mismatch between size of modulus (%d) and 'bits' parameter (%d)" % (L, bits))
+
+    if (L, N) not in [(1024, 160), (2048, 224), (2048, 256), (3072, 256)]:
+        raise ValueError("Lengths of p and q (%d, %d) are not compatible with FIPS 186-3" % (L, N))
+
+    if domain:
         ## Perform consistency check on domain parameters
         # P and Q must be prime
         if test_probable_prime(p) == COMPOSITE or test_probable_prime(q) == COMPOSITE:
@@ -486,17 +505,6 @@ def generate(
         fmt_error |= pow(g, q, p) != 1
         if fmt_error:
             raise ValueError("Invalid DSA domain parameters")
-    else:
-        p, q, g, _ = _generate_domain(bits, randfunc)
-
-    L = p.size_in_bits()
-    N = q.size_in_bits()
-
-    if bits != L:
-        raise ValueError("Mismatch between size of modulus (%d) and 'bits' parameter (%d)" % (L, bits))
-
-    if (L, N) not in [(1024, 160), (2048, 224), (2048, 256), (3072, 256)]:
-        raise ValueError("Lengths of p and q (%d, %d) are not compatible with FIPS 186-3" % (L, N))
 
     if not 1 < g < p:
         raise ValueError("Incorrent DSA generator")
@@ -532,19 +540,29 @@ def construct(
         fulfil the main DSA properties.
 
     Raises:
-      ValueError: when the key being imported fails the most basic DSA validity checks.
+      ValueError: when the key being imported fails the most basic DSA validity checks,
+        or when *p* or *q* is larger than 16384 bits (even without ``consistency_check``).
 
     Returns:
       :class:`DsaKey` : a DSA key object
     """
 
     key_dict = dict(zip(("y", "g", "p", "q", "x"), map(Integer, tup)))
+    # Also without the consistency check: p and q are public, and they bound
+    # the cost of everything else (the exponents of the operations are smaller than q)
+    if key_dict["p"].size_in_bits() > _MAX_MODULUS_BITS:
+        raise ValueError("DSA modulus (p) is larger than %d bits" % _MAX_MODULUS_BITS)
+    if key_dict["q"].size_in_bits() > _MAX_MODULUS_BITS:
+        raise ValueError("DSA subgroup order (q) is larger than %d bits" % _MAX_MODULUS_BITS)
     key = DsaKey(key_dict)
 
     fmt_error = False
     if consistency_check:
         # The components as Integers, as x is secret
         y, g, p, q = (key_dict[comp] for comp in ("y", "g", "p", "q"))
+        # q divides p - 1: compared first, as the primality test of a large q takes long
+        if q >= p:
+            raise ValueError("Invalid DSA key components")
         # P and Q must be prime
         if test_probable_prime(p) == COMPOSITE or test_probable_prime(q) == COMPOSITE:
             # Before dividing by q or reducing modulo p, which can be 0 or 1
