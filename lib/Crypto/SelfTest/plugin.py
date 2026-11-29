@@ -34,6 +34,16 @@ def pytest_configure(config):
         "markers", "very_slow: very slow test (minutes), only selected with --include-very-slow-tests"
     )
     st_common.options["wycheproof_warnings"] = config.getoption("wycheproof_warnings")
+    st_common.options["skipped_markers"] = _skipped_markers(config)
+
+
+def _skipped_markers(config):
+    skipped_markers = []
+    if config.getoption("skip_slow_tests"):
+        skipped_markers.append("slow")
+    if not config.getoption("include_very_slow_tests"):
+        skipped_markers.append("very_slow")
+    return skipped_markers
 
 
 def pytest_report_header(config):
@@ -53,12 +63,22 @@ def pytest_terminal_summary(terminalreporter):
         terminalreporter.write_line(_NO_TEST_VECTORS)
 
 
+@pytest.hookimpl(tryfirst=True)
+def pytest_pycollect_makeitem(collector, name, obj):
+    # A test class or function marked as skipped is not even collected:
+    # some have tens of thousands of test vectors, which take a lot of memory
+    marks = getattr(obj, "pytestmark", [])
+    if not isinstance(marks, list):
+        marks = [marks]
+    skipped_markers = st_common.options["skipped_markers"]
+    if any(getattr(mark, "name", None) in skipped_markers for mark in marks):
+        return []
+    return None
+
+
 def pytest_collection_modifyitems(config, items):
-    skipped_markers = []
-    if config.getoption("skip_slow_tests"):
-        skipped_markers.append("slow")
-    if not config.getoption("include_very_slow_tests"):
-        skipped_markers.append("very_slow")
+    # For the other tests (for instance, parameters marked as slow)
+    skipped_markers = st_common.options["skipped_markers"]
 
     def skipped(item):
         return any(item.get_closest_marker(marker) for marker in skipped_markers)

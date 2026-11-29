@@ -374,10 +374,14 @@ class TestLimits:
         )
 
     def test_memory_default(self):
-        # 256 MiB is allowed (it is the limit), but not 4 more blocks (with p=1, m is a multiple of 4)
+        # 256 MiB is the limit: not 4 more blocks (with p=1, m is a multiple of 4)
         with pytest.raises(KdfMemoryLimitError, match="the default"):
             argon2_check("password", self._hash(256 * 1024 + 4, 1))
-        # Only the memory of the blocks counts: m is rounded down to a multiple of 4*p
+
+    @pytest.mark.slow
+    def test_memory_default_allowed(self):
+        # 256 MiB is allowed (it computes the hash, with 256 MiB):
+        # only the memory of the blocks counts, m is rounded down to a multiple of 4*p
         with pytest.raises(ValueError, match="Incorrect Argon2 hash"):
             argon2_check("password", self._hash(256 * 1024 + 3, 1), max_cost=0)
 
@@ -387,6 +391,11 @@ class TestLimits:
             argon2_check("password", self._hash(256, 2), max_memory=256 * 1024 - 1)
         argon2_check("password", self._hash(256, 2), max_memory=256 * 1024)
         argon2_check("password", self._hash(256, 2), max_memory=0)
+        # Only the memory of the blocks counts: m is rounded down to a multiple of 4*p
+        with pytest.raises(KdfMemoryLimitError, match="max_memory: 262143"):
+            argon2_check("password", self._hash(256 + 3, 1), max_memory=256 * 1024 - 1)
+        with pytest.raises(ValueError, match="Incorrect Argon2 hash"):
+            argon2_check("password", self._hash(256 + 3, 1), max_memory=256 * 1024)
 
     def test_cost_default(self):
         # 2**25 KiB of work is allowed, but not more

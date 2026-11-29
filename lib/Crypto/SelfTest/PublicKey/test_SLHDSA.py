@@ -13,6 +13,7 @@ import pytest
 
 from Crypto.PublicKey import SLHDSA, _fips205
 from Crypto.PublicKey.SLHDSA import ParamSet, SLHDSAKey
+from Crypto.SelfTest.st_common import mark_slow
 from Crypto.Util._raw_api import c_size_t, create_string_buffer
 from Crypto.Util.number import ceil_div
 
@@ -39,7 +40,7 @@ SLOW_PARAM_SETS = [ps for ps in PARAM_SETS if ps.value.endswith("s")]
 
 def all_param_sets():
     """All the parameter sets, with the slow ones marked as such (for signing)"""
-    return FAST_PARAM_SETS + [pytest.param(ps, marks=pytest.mark.slow) for ps in SLOW_PARAM_SETS]
+    return FAST_PARAM_SETS + mark_slow(SLOW_PARAM_SETS)
 
 
 # The C implementations available on this machine, besides the portable one
@@ -721,9 +722,8 @@ class TestThreads:
         seeds = [bytes([i]) * key._params.n for i in range(3)]
         assert SLHDSA.generate(param_set=param_set, randfunc=lambda n: seeds.pop(0), threads=4) == expected
 
-    @pytest.mark.parametrize(
-        "param_set", [pytest.param(ps, marks=pytest.mark.slow) for ps in SLOW_PARAM_SETS]
-    )
+    @pytest.mark.slow
+    @pytest.mark.parametrize("param_set", SLOW_PARAM_SETS)
     def test_same_output_slow(self, param_set, monkeypatch):
         monkeypatch.setattr(_fips205, "_MIN_HASHES_PER_THREAD", 32768)
         key = SLHDSA.generate(param_set=param_set, threads=3)

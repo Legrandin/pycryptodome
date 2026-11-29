@@ -28,11 +28,16 @@ import binascii
 import pytest
 
 # Options of the current test session, set from the command line by plugin.py
-options = {"wycheproof_warnings": False}
+options = {"wycheproof_warnings": False, "skipped_markers": ["very_slow"]}
 
 
 def mark_slow(params):
-    """Mark each of the given pytest parameters as slow"""
+    """Mark each of the given pytest parameters as slow.
+
+    When the slow tests are skipped, return no parameters at all:
+    a test that is collected takes memory even if it is deselected."""
+    if "slow" in options["skipped_markers"]:
+        return []
     return [pytest.param(p, marks=pytest.mark.slow) for p in params]
 
 
