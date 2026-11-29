@@ -83,6 +83,12 @@ Int = Union[int, Integer]
 #
 
 
+# The largest modulus p (and subgroup order q) accepted, in bits, as for RSA.
+# The cost of the checks and of the operations grows quickly with the size,
+# and a public key may come from anyone.
+_MAX_MODULUS_BITS = 16384
+
+
 class DsaKey:
     r"""Class defining an actual DSA key.
     Do not instantiate directly.
@@ -474,20 +480,10 @@ def generate(
 
     if domain:
         p, q, g = map(Integer, domain)
-
-        ## Perform consistency check on domain parameters
-        # P and Q must be prime
-        fmt_error = test_probable_prime(p) == COMPOSITE
-        fmt_error |= test_probable_prime(q) == COMPOSITE
-        # Verify Lagrange's theorem for sub-group
-        fmt_error |= ((p - 1) % q) != 0
-        fmt_error |= g <= 1 or g >= p
-        fmt_error |= pow(g, q, p) != 1
-        if fmt_error:
-            raise ValueError("Invalid DSA domain parameters")
     else:
         p, q, g, _ = _generate_domain(bits, randfunc)
 
+    # The sizes first: they bound the cost of the checks on the domain parameters
     L = p.size_in_bits()
     N = q.size_in_bits()
 
@@ -496,6 +492,19 @@ def generate(
 
     if (L, N) not in [(1024, 160), (2048, 224), (2048, 256), (3072, 256)]:
         raise ValueError("Lengths of p and q (%d, %d) are not compatible with FIPS 186-3" % (L, N))
+
+    if domain:
+        ## Perform consistency check on domain parameters
+        # P and Q must be prime
+        if test_probable_prime(p) == COMPOSITE or test_probable_prime(q) == COMPOSITE:
+            # Before dividing by q or reducing modulo p, which can be 0 or 1
+            raise ValueError("Invalid DSA domain parameters")
+        # Verify Lagrange's theorem for sub-group
+        fmt_error = ((p - 1) % q) != 0
+        fmt_error |= g <= 1 or g >= p
+        fmt_error |= pow(g, q, p) != 1
+        if fmt_error:
+            raise ValueError("Invalid DSA domain parameters")
 
     if not 1 < g < p:
         raise ValueError("Incorrent DSA generator")
@@ -531,24 +540,35 @@ def construct(
         fulfil the main DSA properties.
 
     Raises:
-      ValueError: when the key being imported fails the most basic DSA validity checks.
+      ValueError: when the key being imported fails the most basic DSA validity checks,
+        or when *p* or *q* is larger than 16384 bits (even without ``consistency_check``).
 
     Returns:
       :class:`DsaKey` : a DSA key object
     """
 
     key_dict = dict(zip(("y", "g", "p", "q", "x"), map(Integer, tup)))
+    # Also without the consistency check: p and q are public, and they bound
+    # the cost of everything else (the exponents of the operations are smaller than q)
+    if key_dict["p"].size_in_bits() > _MAX_MODULUS_BITS:
+        raise ValueError("DSA modulus (p) is larger than %d bits" % _MAX_MODULUS_BITS)
+    if key_dict["q"].size_in_bits() > _MAX_MODULUS_BITS:
+        raise ValueError("DSA subgroup order (q) is larger than %d bits" % _MAX_MODULUS_BITS)
     key = DsaKey(key_dict)
 
     fmt_error = False
     if consistency_check:
         # The components as Integers, as x is secret
         y, g, p, q = (key_dict[comp] for comp in ("y", "g", "p", "q"))
+        # q divides p - 1: compared first, as the primality test of a large q takes long
+        if q >= p:
+            raise ValueError("Invalid DSA key components")
         # P and Q must be prime
-        fmt_error = test_probable_prime(p) == COMPOSITE
-        fmt_error |= test_probable_prime(q) == COMPOSITE
+        if test_probable_prime(p) == COMPOSITE or test_probable_prime(q) == COMPOSITE:
+            # Before dividing by q or reducing modulo p, which can be 0 or 1
+            raise ValueError("Invalid DSA key components")
         # Verify Lagrange's theorem for sub-group
-        fmt_error |= ((p - 1) % q) != 0
+        fmt_error = ((p - 1) % q) != 0
         fmt_error |= g <= 1 or g >= p
         fmt_error |= pow(g, q, p) != 1
         # Public key (NIST SP 800-89, 5.3.1): 2 <= y <= p-2 and y^q = 1 mod p
@@ -654,6 +674,9 @@ def import_key(
         - X.509 certificate (binary DER or PEM)
         - X.509 ``subjectPublicKeyInfo`` (binary DER or PEM)
         - OpenSSH (ASCII one-liner, see `RFC4253`_)
+        - OpenSSH certificate (ASCII one-liner).
+          Only the certified public key is returned: the certificate is **not** verified
+          (neither its signature, nor its validity period or principals).
 
         The following formats are supported for a DSA **private** key:
 
@@ -720,6 +743,13 @@ def import_key(
     if passphrase is not None:
         passphrase = tobytes(passphrase)
 
+    # OpenSSH certificate: only the certified public key is used
+    space = extern_key.find(b" ")
+    if space > 0 and extern_key.endswith(b"-cert-v01@openssh.com", 0, space):
+        from ._openssh import openssh_certificate_to_public_key
+
+        extern_key = openssh_certificate_to_public_key(extern_key)
+
     if extern_key.startswith(b"-----"):
         # This is probably a PEM encoded key
         (der, _marker, enc_flag) = PEM.decode(extern_key.decode("latin-1"), passphrase)
@@ -735,7 +765,9 @@ def import_key(
             length = struct.unpack(">I", keystring[:4])[0]
             keyparts.append(keystring[4 : 4 + length])
             keystring = keystring[4 + length :]
-        if keyparts[0] == b"ssh-dss":
+        if keyparts[:1] == [b"ssh-dss"]:
+            if len(keyparts) < 5:
+                raise ValueError("Invalid OpenSSH DSA public key: missing components")
             tup = [Integer.from_bytes(keyparts[x]) for x in (4, 3, 1, 2)]
             return construct(tup)
 

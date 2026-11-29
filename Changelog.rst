@@ -13,11 +13,24 @@ New features
   or AVX2 on x86, and ``Argon2Profile`` offers
   the recommended parameters of RFC 9106, OWASP and libsodium.
   ``argon2_check()`` rejects hashes that need too much memory (``max_memory``) or time (``max_cost``).
+* GH#843: ``import_key()`` of RSA, DSA and ECC accepts an OpenSSH certificate
+  (such as ``ssh-rsa-cert-v01@openssh.com``) and returns the certified public key.
+  The certificate is not verified.
 * GH#402: ``Shamir.split()`` and ``Shamir.combine()`` accept 32-byte secrets and shares, in GF(2^256).
   With ``ssss=True``, the shares are compatible with ``ssss -s 256 -D``.
 
 Resolved issues
 ---------------
+* ``ECC.import_key()`` showed binary data (as the curve name) in the error
+  for an unsupported OpenSSH key type starting with ``ecdsa-sha2-``.
+* ``DSA.construct()``, ``DSA.import_key()`` and ``DSA.generate()`` (with ``domain``) raise ``ValueError``
+  (instead of ``ZeroDivisionError``) when ``q`` or ``p`` is 0.
+* DSA keys are limited to ``p`` and ``q`` of 16384 bits, as RSA keys:
+  ``DSA.construct()`` and ``DSA.import_key()`` raise ``ValueError`` for larger ones,
+  and for a ``q`` that is not smaller than ``p``, before the primality tests.
+  A large public key from an untrusted source could take minutes to import.
+* ``RSA.import_key()`` and ``DSA.import_key()`` raise ``ValueError`` (instead of ``IndexError``)
+  for an OpenSSH public key with missing components.
 * GH#493: ``DSS`` in mode ``'fips-186-3'`` with a DSA key raises ``ValueError`` (instead of ``AttributeError``)
   for an object that is not a hash, for instance an HMAC.
 * An ``HMAC`` object created with a hash module (for instance, ``digestmod=SHA256``) now has the attribute ``oid``,

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import binascii
 import struct
 from typing import Optional
 
@@ -138,3 +139,88 @@ def import_openssh_private_generic(
     ssh_name, decrypted = read_string(decrypted)
 
     return ssh_name, decrypted
+
+
+# OpenSSH certificates (PROTOCOL.certkeys in the OpenSSH source):
+# for each certificate type, the plain key type and the number of
+# fields of the certified public key (after the nonce)
+_CERT_TYPES = {
+    b"ssh-rsa-cert-v01@openssh.com": (b"ssh-rsa", 2),  # e, n
+    b"ssh-dss-cert-v01@openssh.com": (b"ssh-dss", 4),  # p, q, g, y
+    b"ecdsa-sha2-nistp256-cert-v01@openssh.com": (b"ecdsa-sha2-nistp256", 2),  # curve, Q
+    b"ecdsa-sha2-nistp384-cert-v01@openssh.com": (b"ecdsa-sha2-nistp384", 2),
+    b"ecdsa-sha2-nistp521-cert-v01@openssh.com": (b"ecdsa-sha2-nistp521", 2),
+    b"ssh-ed25519-cert-v01@openssh.com": (b"ssh-ed25519", 1),  # public key
+}
+
+
+def openssh_certificate_to_public_key(line: bytes) -> bytes:
+    """Return the OpenSSH public key line of the key in an OpenSSH certificate.
+
+    The certificate is **not** verified: neither its signature,
+    nor its validity period or its principals.
+    """
+
+    line = line.rstrip(b"\r\n")
+    if b"\r" in line or b"\n" in line:
+        raise ValueError("Invalid OpenSSH certificate: more than one line")
+    parts = line.split(b" ", 2)
+    if not parts[0].endswith(b"-cert-v01@openssh.com"):
+        raise ValueError("Not an OpenSSH certificate")
+    if parts[0] not in _CERT_TYPES:
+        raise ValueError("Unsupported type of OpenSSH certificate: %r" % parts[0][:64])
+    if len(parts) < 2:
+        raise ValueError("Invalid OpenSSH certificate: no data after the type")
+    key_type, nr_fields = _CERT_TYPES[parts[0]]
+
+    try:
+        blob = binascii.a2b_base64(parts[1])
+    except binascii.Error:
+        raise ValueError("Invalid base64 in the OpenSSH certificate")
+
+    def read(data, what):
+        try:
+            return read_bytes(data)
+        except ValueError:
+            raise ValueError("Invalid OpenSSH certificate: truncated %s" % what) from None
+
+    cert_type, data = read(blob, "type")
+    if cert_type != parts[0]:
+        raise ValueError("Invalid OpenSSH certificate: its data has another type (%r)" % cert_type[:64])
+    _nonce, data = read(data, "nonce")
+
+    # The format does not say where the key ends: if the key has more or fewer fields
+    # than its type requires, the fields after it are read at the wrong place
+    hint = " (or the key does not have the %d fields of %s)" % (nr_fields, key_type.decode())
+
+    fields = []
+    for i in range(nr_fields):
+        field, data = read(data, "key (field %d of %d for %s)" % (i + 1, nr_fields, key_type.decode()))
+        if not field:
+            raise ValueError(
+                "Invalid OpenSSH certificate: empty key field (%d of %d)%s" % (i + 1, nr_fields, hint)
+            )
+        fields.append(field)
+
+    # serial (uint64), type (uint32), key id, principals,
+    # valid after and valid before (uint64), critical options, extensions,
+    # reserved, signature key, signature
+    if len(data) < 12:
+        raise ValueError("Invalid OpenSSH certificate: truncated serial and type" + hint)
+    cert_kind = struct.unpack(">I", data[8:12])[0]
+    if cert_kind not in (1, 2):
+        raise ValueError("Invalid OpenSSH certificate: its type is neither user (1) nor host (2)" + hint)
+    data = data[12:]
+    for what in ("key id", "principals"):
+        _, data = read(data, what + hint)
+    if len(data) < 16:
+        raise ValueError("Invalid OpenSSH certificate: truncated validity period" + hint)
+    data = data[16:]
+    for what in ("critical options", "extensions", "reserved field", "signature key", "signature"):
+        _, data = read(data, what + hint)
+    if data:
+        raise ValueError("Invalid OpenSSH certificate: data after the signature" + hint)
+
+    key_blob = b"".join(struct.pack(">I", len(x)) + x for x in [key_type] + fields)
+    result = [key_type, binascii.b2a_base64(key_blob, newline=False)]
+    return b" ".join(result + parts[2:])
