@@ -161,9 +161,16 @@ def openssh_certificate_to_public_key(line: bytes) -> bytes:
     nor its validity period or its principals.
     """
 
-    parts = line.rstrip(b"\r\n").split(b" ", 2)
-    if len(parts) < 2 or parts[0] not in _CERT_TYPES:
+    line = line.rstrip(b"\r\n")
+    if b"\r" in line or b"\n" in line:
+        raise ValueError("Invalid OpenSSH certificate: more than one line")
+    parts = line.split(b" ", 2)
+    if not parts[0].endswith(b"-cert-v01@openssh.com"):
         raise ValueError("Not an OpenSSH certificate")
+    if parts[0] not in _CERT_TYPES:
+        raise ValueError("Unsupported type of OpenSSH certificate: %r" % parts[0][:64])
+    if len(parts) < 2:
+        raise ValueError("Invalid OpenSSH certificate: no data after the type")
     key_type, nr_fields = _CERT_TYPES[parts[0]]
 
     try:
@@ -171,34 +178,48 @@ def openssh_certificate_to_public_key(line: bytes) -> bytes:
     except binascii.Error:
         raise ValueError("Invalid base64 in the OpenSSH certificate")
 
-    cert_type, data = read_bytes(blob)
+    def read(data, what):
+        try:
+            return read_bytes(data)
+        except ValueError:
+            raise ValueError("Invalid OpenSSH certificate: truncated %s" % what) from None
+
+    cert_type, data = read(blob, "type")
     if cert_type != parts[0]:
-        raise ValueError("Mismatch in the type of the OpenSSH certificate")
-    _nonce, data = read_bytes(data)
+        raise ValueError("Invalid OpenSSH certificate: its data has another type (%r)" % cert_type[:64])
+    _nonce, data = read(data, "nonce")
+
+    # The format does not say where the key ends: if the key has more or fewer fields
+    # than its type requires, the fields after it are read at the wrong place
+    hint = " (or the key does not have the %d fields of %s)" % (nr_fields, key_type.decode())
 
     fields = []
-    for _ in range(nr_fields):
-        field, data = read_bytes(data)
+    for i in range(nr_fields):
+        field, data = read(data, "key (field %d of %d for %s)" % (i + 1, nr_fields, key_type.decode()))
+        if not field:
+            raise ValueError(
+                "Invalid OpenSSH certificate: empty key field (%d of %d)%s" % (i + 1, nr_fields, hint)
+            )
         fields.append(field)
 
     # serial (uint64), type (uint32), key id, principals,
     # valid after and valid before (uint64), critical options, extensions,
     # reserved, signature key, signature
     if len(data) < 12:
-        raise ValueError("Insufficient data")
+        raise ValueError("Invalid OpenSSH certificate: truncated serial and type" + hint)
     cert_kind = struct.unpack(">I", data[8:12])[0]
-    if cert_kind not in (1, 2):  # user or host certificate
-        raise ValueError("Invalid type of OpenSSH certificate")
+    if cert_kind not in (1, 2):
+        raise ValueError("Invalid OpenSSH certificate: its type is neither user (1) nor host (2)" + hint)
     data = data[12:]
-    for _ in range(2):
-        _, data = read_bytes(data)
+    for what in ("key id", "principals"):
+        _, data = read(data, what + hint)
     if len(data) < 16:
-        raise ValueError("Insufficient data")
+        raise ValueError("Invalid OpenSSH certificate: truncated validity period" + hint)
     data = data[16:]
-    for _ in range(5):
-        _, data = read_bytes(data)
+    for what in ("critical options", "extensions", "reserved field", "signature key", "signature"):
+        _, data = read(data, what + hint)
     if data:
-        raise ValueError("Trailing data in the OpenSSH certificate")
+        raise ValueError("Invalid OpenSSH certificate: data after the signature" + hint)
 
     key_blob = b"".join(struct.pack(">I", len(x)) + x for x in [key_type] + fields)
     result = [key_type, binascii.b2a_base64(key_blob, newline=False)]

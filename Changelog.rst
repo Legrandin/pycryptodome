@@ -23,6 +23,10 @@ Resolved issues
 ---------------
 * ``ECC.import_key()`` showed binary data (as the curve name) in the error
   for an unsupported OpenSSH key type starting with ``ecdsa-sha2-``.
+* ``DSA.construct()``, ``DSA.import_key()`` and ``DSA.generate()`` (with ``domain``) raise ``ValueError``
+  (instead of ``ZeroDivisionError``) when ``q`` or ``p`` is 0.
+* ``RSA.import_key()`` and ``DSA.import_key()`` raise ``ValueError`` (instead of ``IndexError``)
+  for an OpenSSH public key with missing components.
 * GH#493: ``DSS`` in mode ``'fips-186-3'`` with a DSA key raises ``ValueError`` (instead of ``AttributeError``)
   for an object that is not a hash, for instance an HMAC.
 * An ``HMAC`` object created with a hash module (for instance, ``digestmod=SHA256``) now has the attribute ``oid``,

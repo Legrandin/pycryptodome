@@ -1050,6 +1050,8 @@ def import_key(
             length = struct.unpack(">I", keystring[:4])[0]
             keyparts.append(keystring[4 : 4 + length])
             keystring = keystring[4 + length :]
+        if len(keyparts) < 3:
+            raise ValueError("Invalid OpenSSH RSA public key: missing components")
         e = Integer.from_bytes(keyparts[1])
         n = Integer.from_bytes(keyparts[2])
         return construct([n, e])

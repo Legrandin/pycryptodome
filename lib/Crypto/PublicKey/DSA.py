@@ -477,10 +477,11 @@ def generate(
 
         ## Perform consistency check on domain parameters
         # P and Q must be prime
-        fmt_error = test_probable_prime(p) == COMPOSITE
-        fmt_error |= test_probable_prime(q) == COMPOSITE
+        if test_probable_prime(p) == COMPOSITE or test_probable_prime(q) == COMPOSITE:
+            # Before dividing by q or reducing modulo p, which can be 0 or 1
+            raise ValueError("Invalid DSA domain parameters")
         # Verify Lagrange's theorem for sub-group
-        fmt_error |= ((p - 1) % q) != 0
+        fmt_error = ((p - 1) % q) != 0
         fmt_error |= g <= 1 or g >= p
         fmt_error |= pow(g, q, p) != 1
         if fmt_error:
@@ -545,10 +546,11 @@ def construct(
         # The components as Integers, as x is secret
         y, g, p, q = (key_dict[comp] for comp in ("y", "g", "p", "q"))
         # P and Q must be prime
-        fmt_error = test_probable_prime(p) == COMPOSITE
-        fmt_error |= test_probable_prime(q) == COMPOSITE
+        if test_probable_prime(p) == COMPOSITE or test_probable_prime(q) == COMPOSITE:
+            # Before dividing by q or reducing modulo p, which can be 0 or 1
+            raise ValueError("Invalid DSA key components")
         # Verify Lagrange's theorem for sub-group
-        fmt_error |= ((p - 1) % q) != 0
+        fmt_error = ((p - 1) % q) != 0
         fmt_error |= g <= 1 or g >= p
         fmt_error |= pow(g, q, p) != 1
         # Public key (NIST SP 800-89, 5.3.1): 2 <= y <= p-2 and y^q = 1 mod p
@@ -745,7 +747,9 @@ def import_key(
             length = struct.unpack(">I", keystring[:4])[0]
             keyparts.append(keystring[4 : 4 + length])
             keystring = keystring[4 + length :]
-        if keyparts[0] == b"ssh-dss":
+        if keyparts[:1] == [b"ssh-dss"]:
+            if len(keyparts) < 5:
+                raise ValueError("Invalid OpenSSH DSA public key: missing components")
             tup = [Integer.from_bytes(keyparts[x]) for x in (4, 3, 1, 2)]
             return construct(tup)
 
