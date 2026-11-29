@@ -56,13 +56,13 @@ module = ["pycryptodome_test_vectors.*"]
 follow_untyped_imports = true
 
 [[tool.mypy.overrides]]
-module = ["cffi"]
+module = ["cffi", "_cffi_backend"]
 ignore_missing_imports = true
 
 [tool.ruff]
 line-length = 110
 target-version = "py39"
-extend-exclude = ["Doc/sphinx_rtd_theme", "build", "ve3"]
+extend-exclude = ["Doc/sphinx_rtd_theme", "build", "ve3", "lib/Crypto/Util/_raw_api_ffi.py"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "UP", "B", "C4", "SIM", "PIE", "RUF"]

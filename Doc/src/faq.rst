@@ -233,16 +233,3 @@ Why does ``strxor`` raise ``TypeError: argument 2 must be bytes, not bytearray``
 
 Most probably you have installed both the ``pycryptodome`` and the old ``pycrypto`` packages:
 see :ref:`pycrypto_conflict`.
-
-Why do I get a ``translation_unit_or_empty undefined`` error with ``pycparser``?
-++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
-
-Unfortunately, ``pycparser`` does not work when Python runs with ``-OO``,
-which strips out the docstrings, causing this error.
-This is a `known issue <https://github.com/eliben/pycparser/issues/291>`_ and it will not be fixed.
-
-The possible workarounds are:
-
-* Do not run Python with ``-OO``
-* Remove ``cffi`` and ``pycparser``. PyCryptodome will fall back to ``ctypes`` for interfacing with the native modules.
-* Use an earlier version of ``pycparser`` (2.14)

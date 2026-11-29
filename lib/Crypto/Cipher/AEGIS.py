@@ -48,11 +48,16 @@ _cproto = """
         int AEGIS_digest(void *state, uint8_t *tag, size_t tag_len);
         """
 
+# One string declares the functions of every implementation, so that the generator
+# of the precompiled declarations (Crypto.Util._raw_api_ffi_build), which reads
+# the source, finds all of them, on any CPU
+_cdecl = "".join(_cproto.replace("AEGIS_", prefix) for prefix in ("AEGIS_", "AEGIS_AESNI_", "AEGIS_ARMV8_"))
+
 
 def _load_lib(name: str, prefix: str) -> Any:
     """Load an AEGIS module, with its functions under the names without prefix"""
 
-    lib = load_pycryptodome_raw_lib(name, _cproto.replace("AEGIS_", prefix))
+    lib = load_pycryptodome_raw_lib(name, _cdecl)
 
     class _Lib:
         pass

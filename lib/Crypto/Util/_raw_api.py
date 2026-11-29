@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import _thread
 import abc
+import binascii
 import os
 import sys
 import threading
@@ -40,6 +41,16 @@ from importlib import machinery
 from typing import Any, Optional, Union
 
 from Crypto.Util._file_system import pycryptodome_filename
+
+
+def _cdecl_digest(cdecl: str) -> int:
+    """Identify C declarations among those precompiled in Crypto.Util._raw_api_ffi.
+
+    It only needs to detect a declaration that changed without the file being
+    regenerated (see Crypto.Util._raw_api_ffi_build): CRC-32 is enough, and
+    binascii is much faster to import than hashlib."""
+    return binascii.crc32(cdecl.encode("utf-8"))
+
 
 # List of file suffixes for Python extensions
 extension_suffixes = machinery.EXTENSION_SUFFIXES
@@ -97,32 +108,53 @@ class _VoidPointer:
 
 
 try:
-    # Starting from v2.18, pycparser (used by cffi for in-line ABI mode)
-    # stops working correctly when PYOPTIMIZE==2 or the parameter -OO is
-    # passed. In that case, we fall back to ctypes.
-    # Note that PyPy ships with an old version of pycparser so we can keep
-    # using cffi there.
-    # See https://github.com/Legrandin/pycryptodome/issues/228
-    if "__pypy__" not in sys.builtin_module_names and sys.flags.optimize == 2:
-        raise ImportError("CFFI with optimize=2 fails due to pycparser bug.")
+    # The C part of cffi: unlike the cffi package, it loads quickly
+    import _cffi_backend
+
+    _cffi_version = tuple(int(x) for x in _cffi_backend.__version__.split(".")[:2])
 
     # cffi < 1.16.0 crashes on CPython 3.12+ for Windows due to a removed C API.
     # See https://groups.google.com/g/python-cffi/c/oZkOIZ_zi5k
-    import cffi
-
     if (
         sys.version_info >= (3, 12)
         and os.name == "nt"
         and sys.implementation.name == "cpython"
-        and cffi.__version_info__ < (1, 16)
+        and _cffi_version < (1, 16)
     ):
         raise ImportError("CFFI 1.16.0+ is required with CPython 3.12+ on Windows")
 
     # ffi.from_buffer() with a type (used by c_uint8_ptr) requires cffi 1.12+
-    if cffi.__version_info__ < (1, 12):
+    if _cffi_version < (1, 12):
         raise ImportError("CFFI 1.12.0+ is required")
 
-    ffi: Any = cffi.FFI()
+    # The declarations of the native modules of this package, precompiled
+    # (out-of-line ABI mode, see Crypto.Util._raw_api_ffi_build): unlike
+    # ffi.cdef(), they need neither the cffi package nor pycparser,
+    # which take much longer to load than the libraries themselves.
+    # Any other declarations go to _inline_ffi.cdef() (in-line ABI mode).
+    # Both FFI objects share the C types, so their pointers are interchangeable.
+    _inline_ffi: Any
+    try:
+        from Crypto.Util._raw_api_ffi import cdecl_digests as _precompiled_digests
+        from Crypto.Util._raw_api_ffi import ffi
+
+        _inline_ffi = None
+    except ImportError:
+        # This cffi does not support the format of the precompiled declarations,
+        # so they are all parsed with pycparser. From version 2.18 to 2.23,
+        # pycparser fails when Python runs with -OO (PYTHONOPTIMIZE=2), which strips
+        # the docstrings: in that case, fall back to ctypes. PyPy cannot (its ctypes
+        # has no pythonapi), and before PyPy 8.0 its own copy of pycparser has the
+        # same bug: there, -OO only works with the precompiled declarations.
+        # See https://github.com/Legrandin/pycryptodome/issues/228
+        if not _is_pypy and sys.flags.optimize == 2:
+            raise ImportError("CFFI with optimize=2 fails due to pycparser bug.")
+
+        import cffi
+
+        ffi = _inline_ffi = cffi.FFI()
+        _precompiled_digests = frozenset()
+
     null_pointer: Any = ffi.NULL
 
     _Array = ffi.new("uint8_t[1]").__class__.__bases__
@@ -154,10 +186,16 @@ try:
     if _is_pypy:
         _pypy_locked_types = _find_pypy_locked_types()
 
-    # Declarations already passed to ffi.cdef(), and the lock that
-    # protects it when modules are imported from several threads
+    # Declarations already passed to _inline_ffi.cdef(), and the lock that
+    # protects it (and the creation of _inline_ffi) when modules are
+    # imported from several threads
     _declared: set = set()
     _declared_lock = threading.Lock()
+
+    # The libraries loaded with ffi. Unlike _inline_ffi (which keeps them all,
+    # like any FFI object of the cffi package), the precompiled ffi closes a library
+    # as soon as its lib object is freed, even if its functions are still used.
+    _libraries: list = []
 
     def load_lib(name: str, cdecl: str) -> Any:
         """Load a shared library and return a handle to it.
@@ -168,17 +206,33 @@ try:
         @cdecl, the C function declarations.
         """
 
-        if hasattr(ffi, "RTLD_DEEPBIND") and not os.getenv("PYCRYPTODOME_DISABLE_DEEPBIND"):
-            lib = ffi.dlopen(name, ffi.RTLD_DEEPBIND)
+        global _inline_ffi
+
+        precompiled = _cdecl_digest(cdecl) in _precompiled_digests
+        if precompiled:
+            lib_ffi = ffi
         else:
-            lib = ffi.dlopen(name)
-        # Several libraries can export the same functions (for instance,
-        # a portable and an optimized build of the same code), but
-        # cffi rejects a second declaration of a function.
-        with _declared_lock:
-            if cdecl not in _declared:
-                ffi.cdef(cdecl)
-                _declared.add(cdecl)
+            with _declared_lock:
+                if _inline_ffi is None:
+                    import cffi
+
+                    _inline_ffi = cffi.FFI()
+            lib_ffi = _inline_ffi
+
+        if hasattr(lib_ffi, "RTLD_DEEPBIND") and not os.getenv("PYCRYPTODOME_DISABLE_DEEPBIND"):
+            lib = lib_ffi.dlopen(name, lib_ffi.RTLD_DEEPBIND)
+        else:
+            lib = lib_ffi.dlopen(name)
+        if precompiled:
+            _libraries.append(lib)
+        else:
+            # Several libraries can export the same functions (for instance,
+            # a portable and an optimized build of the same code), but
+            # cffi rejects a second declaration of a function.
+            with _declared_lock:
+                if cdecl not in _declared:
+                    lib_ffi.cdef(cdecl)
+                    _declared.add(cdecl)
         return lib
 
     def c_ulong(x: int) -> Any:
@@ -264,7 +318,6 @@ except ImportError:
         create_string_buffer,
     )
     from ctypes import Array as _Array  # type: ignore[assignment]
-    from ctypes.util import find_library
 
     null_pointer = None
     cached_architecture: list[str] = []
@@ -275,18 +328,25 @@ except ImportError:
         return ctypes.c_ubyte(c)
 
     def load_lib(name: str, cdecl: str) -> Any:
-        if not cached_architecture:
-            # platform.architecture() creates a subprocess, so caching the
-            # result makes successive imports faster.
-            import platform
+        # A bare name (without extension) is searched in the system library path,
+        # except on Windows. The libraries of this package always come with
+        # their full path, so the slow imports of platform (which also imports
+        # subprocess) and ctypes.util happen only for a bare name.
+        if "." not in name:
+            if not cached_architecture:
+                # platform.architecture() creates a subprocess, so caching the
+                # result makes successive imports faster.
+                import platform
 
-            cached_architecture[:] = platform.architecture()
-        _bits, linkage = cached_architecture
-        if "." not in name and not linkage.startswith("Win"):
-            full_name = find_library(name)
-            if full_name is None:
-                raise OSError("Cannot load library '%s'" % name)
-            name = full_name
+                cached_architecture[:] = platform.architecture()
+            _bits, linkage = cached_architecture
+            if not linkage.startswith("Win"):
+                from ctypes.util import find_library
+
+                full_name = find_library(name)
+                if full_name is None:
+                    raise OSError("Cannot load library '%s'" % name)
+                name = full_name
         return CDLL(name)
 
     def get_c_string(c_string: Any) -> bytes:

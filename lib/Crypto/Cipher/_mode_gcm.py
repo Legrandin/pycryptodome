@@ -73,6 +73,11 @@ _ghash_api_template = """
                            const void *exp_key);
 """
 
+# One string declares the functions of every implementation, so that the generator
+# of the precompiled declarations (Crypto.Util._raw_api_ffi_build), which reads
+# the source, finds all of them, on any CPU
+_ghash_cdecl = "".join(_ghash_api_template.replace("%imp%", imp) for imp in ("portable", "clmul", "pmull"))
+
 
 def _build_impl(lib, postfix):
     from collections import namedtuple
@@ -97,8 +102,7 @@ def _build_impl(lib, postfix):
 
 
 def _get_ghash_portable():
-    api = _ghash_api_template.replace("%imp%", "portable")
-    lib = load_pycryptodome_raw_lib("Crypto.Hash._ghash_portable", api)
+    lib = load_pycryptodome_raw_lib("Crypto.Hash._ghash_portable", _ghash_cdecl)
     result = _build_impl(lib, "portable")
     return result
 
@@ -118,8 +122,7 @@ def _get_ghash_clmul():
     else:
         return None
     try:
-        api = _ghash_api_template.replace("%imp%", postfix)
-        lib = load_pycryptodome_raw_lib(name, api)
+        lib = load_pycryptodome_raw_lib(name, _ghash_cdecl)
         result = _build_impl(lib, postfix)
     except OSError:
         result = None

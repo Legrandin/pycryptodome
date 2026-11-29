@@ -1,5 +1,10 @@
 from __future__ import annotations
 
+# Python 3.15+ imports these modules on first use (PEP 810); earlier versions ignore this
+__lazy_modules__ = [
+    "Crypto.Cipher",
+]
+
 import struct
 from enum import IntEnum
 from types import ModuleType

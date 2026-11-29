@@ -3,6 +3,11 @@
 
 from __future__ import annotations
 
+# Python 3.15+ imports these modules on first use (PEP 810); earlier versions ignore this
+__lazy_modules__ = [
+    "Crypto.Hash",
+]
+
 from typing import Optional, Protocol, Union
 
 from Crypto.Hash import SHA512, SHAKE256

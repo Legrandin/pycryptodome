@@ -5,11 +5,14 @@
 
 import _thread
 import gc
+import os
+import subprocess
 import sys
 import threading
 
 import pytest
 
+import Crypto
 from Crypto.Hash import SHA3_256, keccak
 from Crypto.Util import _raw_api
 from Crypto.Util.strxor import strxor
@@ -55,6 +58,70 @@ class TestLoadLib:
                 assert errors == []
         finally:
             sys.setswitchinterval(old_interval)
+
+
+@pytest.mark.skipif(_raw_api.backend != "cffi", reason="Only cffi has precompiled declarations")
+class TestPrecompiled:
+    def test_not_precompiled(self):
+        """Declarations that are not precompiled are parsed at runtime,
+        and their functions accept the pointers of the precompiled ffi"""
+
+        cdecl = "void strxor(const uint8_t *in1, const uint8_t *in2, uint8_t *out, size_t len);"
+        assert _raw_api._cdecl_digest(cdecl) not in _raw_api._precompiled_digests
+        lib = _raw_api.load_pycryptodome_raw_lib("Crypto.Util._strxor", cdecl)
+        out = _raw_api.create_string_buffer(3)
+        lib.strxor(_raw_api.c_uint8_ptr(b"abc"), _raw_api.c_uint8_ptr(b"   "), out, _raw_api.c_size_t(3))
+        assert _raw_api.get_raw_buffer(out) == b"ABC"
+        assert _raw_api._inline_ffi is not None
+
+    def test_without_precompiled(self):
+        """A cffi that cannot load the precompiled declarations parses them all at runtime
+        (which needs the cffi package)"""
+
+        code = (
+            "import sys\n"
+            "sys.modules['Crypto.Util._raw_api_ffi'] = None\n"
+            "from Crypto.Util import _raw_api\n"
+            "from Crypto.Cipher import AES\n"
+            "from Crypto.Hash import SHA256\n"
+            "assert _raw_api.backend == 'cffi' and _raw_api.ffi is _raw_api._inline_ffi\n"
+            "assert AES.new(bytes(16), AES.MODE_ECB).encrypt(bytes(16)).hex() == '66e94bd4ef8a2c3b884cfa59ca342b2e'\n"
+            "assert SHA256.new(b'abc').hexdigest().startswith('ba7816bf')\n"
+            "print('cffi' in sys.modules)\n"
+        )
+        assert _run(code).split() == ["True"]
+
+    @pytest.mark.parametrize("precompiled", [True, False])
+    def test_optimize_2(self, precompiled):
+        """With -OO, pycparser (before version 3.0) cannot parse declarations:
+        cffi is only used if they are all precompiled (except on PyPy)"""
+
+        if not precompiled and _raw_api._is_pypy:
+            try:
+                _run("import cffi\ncffi.FFI().cdef('int f(int);')", "-OO")
+            except AssertionError:
+                pytest.skip("Before PyPy 8.0, its pycparser fails with -OO, and PyPy cannot use ctypes")
+
+        code = (
+            "import sys\n"
+            + ("" if precompiled else "sys.modules['Crypto.Util._raw_api_ffi'] = None\n")
+            + "from Crypto.Util import _raw_api\n"
+            "from Crypto.Hash import SHA256\n"
+            "assert SHA256.new(b'abc').hexdigest().startswith('ba7816bf')\n"
+            "print(_raw_api.backend)\n"
+        )
+        expected = "cffi" if precompiled or _raw_api._is_pypy else "ctypes"
+        assert _run(code, "-OO").split() == [expected]
+
+
+def _run(code, *options):
+    """Run the code in a new interpreter, and return what it prints"""
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(Crypto.__file__)))
+    env = dict(os.environ, PYTHONPATH=root)
+    result = subprocess.run([sys.executable, *options, "-c", code], capture_output=True, text=True, env=env)
+    assert result.returncode == 0, result.stderr
+    return result.stdout
 
 
 def _not_locked(buffer_type):
