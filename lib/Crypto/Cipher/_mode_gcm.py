@@ -73,9 +73,9 @@ _ghash_api_template = """
                            const void *exp_key);
 """
 
-# The declarations of all the implementations, in one string for all of them:
-# the declarations precompiled for cffi (see Crypto.Util._raw_api_ffi_build)
-# then cover every CPU and platform, whichever implementation is loaded
+# One string declares the functions of every implementation, so that the generator
+# of the precompiled declarations (Crypto.Util._raw_api_ffi_build), which reads
+# the source, finds all of them, on any CPU
 _ghash_cdecl = "".join(_ghash_api_template.replace("%imp%", imp) for imp in ("portable", "clmul", "pmull"))
 
 

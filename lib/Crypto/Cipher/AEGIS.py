@@ -48,9 +48,9 @@ _cproto = """
         int AEGIS_digest(void *state, uint8_t *tag, size_t tag_len);
         """
 
-# The declarations of all the implementations, in one string for all of them:
-# the declarations precompiled for cffi (see Crypto.Util._raw_api_ffi_build)
-# then cover every CPU and platform, whichever implementation is loaded
+# One string declares the functions of every implementation, so that the generator
+# of the precompiled declarations (Crypto.Util._raw_api_ffi_build), which reads
+# the source, finds all of them, on any CPU
 _cdecl = "".join(_cproto.replace("AEGIS_", prefix) for prefix in ("AEGIS_", "AEGIS_AESNI_", "AEGIS_ARMV8_"))
 
 
