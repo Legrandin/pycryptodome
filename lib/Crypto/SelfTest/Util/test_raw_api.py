@@ -67,7 +67,7 @@ class TestPrecompiled:
         and their functions accept the pointers of the precompiled ffi"""
 
         cdecl = "void strxor(const uint8_t *in1, const uint8_t *in2, uint8_t *out, size_t len);"
-        assert cdecl not in _raw_api._precompiled_cdecls
+        assert _raw_api._cdecl_digest(cdecl) not in _raw_api._precompiled_digests
         lib = _raw_api.load_pycryptodome_raw_lib("Crypto.Util._strxor", cdecl)
         out = _raw_api.create_string_buffer(3)
         lib.strxor(_raw_api.c_uint8_ptr(b"abc"), _raw_api.c_uint8_ptr(b"   "), out, _raw_api.c_size_t(3))
@@ -96,6 +96,12 @@ class TestPrecompiled:
         """With -OO, pycparser (before version 3.0) cannot parse declarations:
         cffi is only used if they are all precompiled (except on PyPy)"""
 
+        if not precompiled and _raw_api._is_pypy:
+            try:
+                _run("import cffi\ncffi.FFI().cdef('int f(int);')", "-OO")
+            except AssertionError:
+                pytest.skip("Before PyPy 8.0, its pycparser fails with -OO, and PyPy cannot use ctypes")
+
         code = (
             "import sys\n"
             + ("" if precompiled else "sys.modules['Crypto.Util._raw_api_ffi'] = None\n")
@@ -113,9 +119,8 @@ def _run(code, *options):
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(Crypto.__file__)))
     env = dict(os.environ, PYTHONPATH=root)
-    result = subprocess.run(
-        [sys.executable, *options, "-c", code], capture_output=True, text=True, env=env, check=True
-    )
+    result = subprocess.run([sys.executable, *options, "-c", code], capture_output=True, text=True, env=env)
+    assert result.returncode == 0, result.stderr
     return result.stdout
 
 
