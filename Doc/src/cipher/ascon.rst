@@ -12,7 +12,7 @@ it is small in hardware and in software, and it needs no table lookups,
 so it runs in constant time.
 
 On desktop and server CPUs, it is slower than AES-GCM (with AES instructions)
-and :doc:`chacha20_poly1305`: use Ascon-AEAD128 to talk to devices that use it.
+and :doc:`chacha20_poly1305`.
 
 The key is 16 bytes long, and so are the nonce and the authentication tag.
 
