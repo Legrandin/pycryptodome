@@ -58,6 +58,9 @@ __all__ = [
     "KangarooTwelve",
     "TurboSHAKE128",
     "TurboSHAKE256",
+    "AsconHash256",
+    "AsconXOF128",
+    "AsconCXOF128",
 ]
 
 

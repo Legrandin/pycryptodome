@@ -129,6 +129,8 @@ Ciphers
     * :doc:`Salsa20 <cipher/salsa20>`: the key stream ends after 2\ :sup:`70` bytes.
     * :doc:`AEGIS <cipher/aegis>`: at most 2\ :sup:`61` - 1 bytes of data,
       and as many of associated data.
+    * :doc:`Ascon-AEAD128 <cipher/ascon>`: at most 2\ :sup:`54` - 16 bytes of data and
+      associated data together (the limit of SP 800-232 for a key, minus the nonce).
     * :ref:`KW <kw_mode>` and :ref:`KWP <kwp_mode>` modes: the plaintext must be shorter than 4 GiB.
 
 Hybrid Public Key Encryption (HPKE)

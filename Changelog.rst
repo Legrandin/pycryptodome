@@ -13,6 +13,10 @@ New features
   and MLKEM1024-P384 (HPKE KEM IDs 0x0050 and 0x0051), **provisional**: they follow
   draft-irtf-cfrg-concrete-hybrid-kems-04 and draft-ietf-hpke-pq-05, hence the names
   ``Hybrid.MLKEM768_P256_DRAFT`` and ``Hybrid.MLKEM1024_P384_DRAFT``.
+* Ascon (NIST SP 800-232), the lightweight cryptography standard for constrained devices:
+  new modules ``Crypto.Cipher.Ascon`` (Ascon-AEAD128, with truncated tags and
+  the nonce-masking option for 32-byte keys), ``Crypto.Hash.AsconHash256``,
+  ``Crypto.Hash.AsconXOF128`` and ``Crypto.Hash.AsconCXOF128``.
 
 Resolved issues
 ---------------

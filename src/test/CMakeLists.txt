@@ -292,6 +292,22 @@ if (VALGRIND AND HAVE_VALGRIND_MEMCHECK_H)
         add_test(NAME test_aegis_ct_sse2 COMMAND ${VALGRIND} -q --error-exitcode=1 $<TARGET_FILE:test_aegis_ct_sse2>)
     endif()
 
+    # Ascon (ascon_aead.c and ascon_hash.c are included by the test)
+    add_executable(test_ascon_ct test_ascon_ct.c)
+    set_target_properties(test_ascon_ct PROPERTIES
+        COMPILE_OPTIONS "-O2;-g;-Wall;-Werror"
+        LINK_OPTIONS ""
+        LINK_LIBRARIES "")
+    add_test(NAME test_ascon_ct COMMAND ${VALGRIND} -q --error-exitcode=1 $<TARGET_FILE:test_ascon_ct>)
+    if (NAT_32BIT_TESTS)
+        add_executable(test_ascon_ct_32 test_ascon_ct.c)
+        set_target_properties(test_ascon_ct_32 PROPERTIES
+            COMPILE_OPTIONS "-m32;-O2;-g;-Wall;-Werror;-UHAVE_UINT128;-USYS_BITS;-DSYS_BITS=32"
+            LINK_OPTIONS "-m32"
+            LINK_LIBRARIES "")
+        add_test(NAME test_ascon_ct_32 COMMAND ${VALGRIND} -q --error-exitcode=1 $<TARGET_FILE:test_ascon_ct_32>)
+    endif()
+
     # DES and Triple DES (DES.c is included by the test)
     foreach(CIPHER des des3)
         add_executable(test_${CIPHER}_ct test_des_ct.c)
@@ -638,6 +654,19 @@ if (ARMV8_CRYPTO)
     target_compile_options(test_aegis_armv8 PRIVATE "-march=armv8-a+crypto")
   endif()
   add_test(NAME test_aegis_armv8 COMMAND test_aegis_armv8)
+endif()
+
+# Ascon (the test includes the implementation)
+add_executable(test_ascon test_ascon.c)
+add_test(NAME test_ascon COMMAND test_ascon)
+if (NAT_32BIT_TESTS)
+  # A real 32-bit x86 build
+  add_executable(test_ascon_32 test_ascon.c)
+  set_target_properties(test_ascon_32 PROPERTIES
+      COMPILE_OPTIONS "-m32;-O2;-g;-Wall;-Werror;-fsanitize=undefined;-fsanitize=address;-UHAVE_UINT128;-USYS_BITS;-DSYS_BITS=32"
+      LINK_OPTIONS "-m32;-fsanitize=undefined;-fsanitize=address"
+      LINK_LIBRARIES "")
+  add_test(NAME test_ascon_32 COMMAND test_ascon_32)
 endif()
 
 # SLH-DSA with the ARMv8 SHA-256 instructions. The test does nothing on a CPU without them.
