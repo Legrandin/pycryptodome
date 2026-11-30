@@ -32,14 +32,16 @@ Resolved issues
 * ``RSA.import_key()`` and ``DSA.import_key()`` raise ``ValueError`` (instead of ``IndexError``)
   for an OpenSSH public key with missing components.
 * GH#493: ``DSS`` in mode ``'fips-186-3'`` with a DSA key raises ``ValueError`` (instead of ``AttributeError``)
-  for an object that is not a hash, for instance an HMAC.
-* An ``HMAC`` object created with a hash module (for instance, ``digestmod=SHA256``) now has the attribute ``oid``,
-  as one created with a hash object (``digestmod=SHA256.new()``).
-* ``ECC.import_key()`` accepts an OpenSSH public key with spaces in its comment.
+  for an object that is not a hash, for instance an HMAC. Thanks to koolfy.
+* GH#493: An ``HMAC`` object created with a hash module (for instance, ``digestmod=SHA256``) now has the attribute ``oid``,
+  as one created with a hash object (``digestmod=SHA256.new()``). Thanks to koolfy.
+* GH#974: ``ECC.import_key()`` accepts an OpenSSH public key with spaces in its comment.
+  Thanks to mottopanikeiku.
 * With the parameter ``threads``, a function no longer fails with ``RuntimeError`` when the system
   cannot create all the threads (for instance, because of a limit on the number of processes):
   the calling thread does their work.
-* A ``DerSequence`` initialized with a tuple can now be modified like one initialized with a list.
+* GH#973: A ``DerSequence`` initialized with a tuple can now be modified like one initialized with a list.
+  Thanks to mottopanikeiku.
 * GH#535: ``RSA.import_key()`` rejects a PKCS#1 private key (also inside PKCS#8)
   whose CRT components (``exponent1``, ``exponent2``, ``coefficient``) do not match the key.
   They were ignored and recomputed. Thanks to sfluhrer.
@@ -48,6 +50,12 @@ Resolved issues
 * GH#535: ``RSA.construct()`` no longer requires the private exponent to be coprime to the modulus.
   That check was redundant, and would have rejected (with negligible probability) a valid key.
   Thanks to sfluhrer.
+* GH#976: In deterministic mode (RFC 6979), ``DSS`` raised ``AssertionError`` when signing
+  a hash that is 0 modulo the order (for instance, equal to the order). Thanks to Anton Efimow.
+* GH#972: ``Crypto.Util.asn1.DerNull`` accepted a NULL with non-empty contents (X.690, 8.8.2),
+  so an RSA, EdDSA or XDH key (``SubjectPublicKeyInfo`` or PKCS#8) whose NULL parameters
+  carried extra bytes was imported as the same key. A PKCS#8 RSA key with parameters
+  other than NULL is also rejected (RFC 8017, Appendix C). Thanks to Zulfareen Shaikh.
 
 Other changes
 -------------
