@@ -8,7 +8,7 @@ import random
 import pytest
 
 from Crypto.Cipher import Ascon
-from Crypto.SelfTest.loader import load_test_vectors
+from Crypto.SelfTest.loader import load_test_vectors, load_test_vectors_wycheproof, wycheproof_id
 from Crypto.Util.strxor import strxor
 
 KEY = bytes(range(16))
@@ -119,6 +119,36 @@ class TestVectorsFiles:
         cipher.update(tv.ad)
         with pytest.raises(ValueError):
             cipher.decrypt_and_verify(tv.ct, strxor(tv.tag, b"\x00" * (len(tv.tag) - 1) + b"\x01"))
+
+
+def _load_wycheproof():
+    return load_test_vectors_wycheproof(
+        ("Cipher", "wycheproof"),
+        "ascon_sp800_232_aead128_test.json",
+        "Wycheproof Ascon-AEAD128",
+    )
+
+
+class TestVectorsWycheproof:
+    """All vectors have a 16-byte key, nonce and tag. The invalid ones
+    have one bit changed in the tag, ciphertext, key, nonce or AD."""
+
+    @pytest.mark.parametrize("tv", _load_wycheproof(), ids=wycheproof_id)
+    def test(self, tv):
+        if tv.valid:
+            cipher = Ascon.new(tv.key, nonce=tv.iv)
+            cipher.update(tv.aad)
+            assert cipher.encrypt_and_digest(tv.msg) == (tv.ct, tv.tag)
+
+        cipher = Ascon.new(tv.key, nonce=tv.iv)
+        cipher.update(tv.aad)
+        try:
+            pt = cipher.decrypt_and_verify(tv.ct, tv.tag)
+        except ValueError:
+            assert not tv.valid
+        else:
+            assert tv.valid
+            assert pt == tv.msg
 
 
 class TestNonceMasking:
