@@ -22,6 +22,8 @@ from Crypto.Hash import (
     SHA384,
     SHA512,
     SHAKE128,
+    AsconHash256,
+    AsconXOF128,
     BLAKE2b,
     BLAKE2s,
     Poly1305,
@@ -43,6 +45,8 @@ FACTORIES = {
     "SHA3_256": lambda: SHA3_256.new(update_after_digest=True),
     "SHAKE128": SHAKE128.new,
     "TurboSHAKE128": TurboSHAKE128.new,
+    "AsconHash256": lambda: AsconHash256.new(update_after_digest=True),
+    "AsconXOF128": AsconXOF128.new,
     "Poly1305": lambda: Poly1305.new(key=b"k" * 32, cipher=ChaCha20, nonce=b"n" * 12),
 }
 

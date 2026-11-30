@@ -1,6 +1,16 @@
 Changelog
 =========
 
+Under development
++++++++++++++++++
+
+New features
+------------
+* Ascon (NIST SP 800-232), the lightweight cryptography standard for constrained devices:
+  new modules ``Crypto.Cipher.Ascon`` (Ascon-AEAD128, with truncated tags and
+  the nonce-masking option for 32-byte keys), ``Crypto.Hash.AsconHash256``,
+  ``Crypto.Hash.AsconXOF128`` and ``Crypto.Hash.AsconCXOF128``.
+
 4.7.0 (30 November 2026)
 +++++++++++++++++++++++++
 
