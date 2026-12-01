@@ -1,6 +1,17 @@
 Changelog
 =========
 
+Under development
++++++++++++++++++
+
+Resolved issues
+---------------
+* GH#983: The DER decoder raises ``ValueError`` (instead of ``IndexError``) for an indefinite length.
+  Thanks to chenyangsu.
+* GH#984: ``DerObjectId.encode()`` raises ``ValueError`` for an OID with a negative component
+  (instead of looping forever, or encoding a different OID). Thanks to amirulian.
+  It also rejects components that are not plain ASCII digits, such as ``+3``, ``2_0``, spaces.
+
 4.7.0 (30 November 2026)
 +++++++++++++++++++++++++
 
