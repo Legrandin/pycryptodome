@@ -764,6 +764,31 @@ class TestDerObjectId:
         with pytest.raises(ValueError):
             der.encode()
 
+    @pytest.mark.parametrize(
+        "oid",
+        [
+            "",
+            "1",
+            "1.-0",
+            "1.2.+3",
+            "1. 2",
+            " 1.2",
+            "1.2 ",
+            "1.2\n",
+            "1.2_3",
+            "1.2.\u0663",  # ARABIC-INDIC DIGIT THREE
+            "1.2.\u00b2",  # SUPERSCRIPT TWO
+            "1..2",
+            "1.2.",
+            ".1.2",
+            "0x1.2",
+        ],
+    )
+    def test_encode_malformed(self, oid):
+        der = DerObjectId(oid)
+        with pytest.raises(ValueError):
+            der.encode()
+
     ####
 
     def testDecode1(self):

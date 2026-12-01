@@ -874,14 +874,15 @@ class DerObjectId(DerObject):
         """Return the DER OBJECT ID, fully encoded as a
         binary string."""
 
-        comps = [int(x) for x in self.value.split(".")]
-
-        if len(comps) < 2:
+        # Only ASCII digits: int() would also accept a sign, spaces,
+        # underscores and non-ASCII digits
+        str_comps = self.value.split(".")
+        if len(str_comps) < 2 or not all(x.isascii() and x.isdigit() for x in str_comps):
             raise ValueError("Not a valid Object Identifier string")
-        if comps[0] < 0 or comps[0] > 2:
+        comps = [int(x) for x in str_comps]
+
+        if comps[0] > 2:
             raise ValueError("First component must be 0, 1 or 2")
-        if any(c < 0 for c in comps[1:]):
-            raise ValueError("OID components must be non-negative")
         if comps[0] < 2 and comps[1] > 39:
             raise ValueError("Second component must be 39 at most")
 
