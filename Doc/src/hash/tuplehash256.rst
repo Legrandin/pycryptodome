@@ -42,7 +42,7 @@ Each argument is a separate element in the tuple::
 
     >>> from Crypto.Hash import TupleHash256
     >>>
-    >>> hd = TupleHash128.new(digest_bytes=16)
+    >>> hd = TupleHash256.new(digest_bytes=16)
     >>> hd.update(b'deposit', b'100', b'joe')
     >>> print(hd.hexdigest())
     b101225b7e5f1f086fc6d0be01abfa1e

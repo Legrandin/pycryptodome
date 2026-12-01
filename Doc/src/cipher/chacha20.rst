@@ -54,7 +54,7 @@ And this is how you decrypt it::
     ...     ciphertext = b64decode(b64['ciphertext'])
     ...     cipher = ChaCha20.new(key=key, nonce=nonce)
     ...     plaintext = cipher.decrypt(ciphertext)
-    ...     print("The message was " + plaintext)
+    ...     print("The message was " + plaintext.decode())
     ... except (ValueError, KeyError):
     ...     print("Incorrect decryption")
 

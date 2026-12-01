@@ -153,7 +153,7 @@ For example using ``functools``::
         from Crypto.Hash import SHA256
         import functools
 
-        kdf = functoools.partial(HKDF,
+        kdf = functools.partial(HKDF,
                                  key_len=32,
                                  salt=b'nonce',
                                  hashmod=SHA256,
