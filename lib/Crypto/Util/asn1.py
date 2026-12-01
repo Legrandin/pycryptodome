@@ -878,8 +878,10 @@ class DerObjectId(DerObject):
 
         if len(comps) < 2:
             raise ValueError("Not a valid Object Identifier string")
-        if comps[0] > 2:
+        if comps[0] < 0 or comps[0] > 2:
             raise ValueError("First component must be 0, 1 or 2")
+        if any(c < 0 for c in comps[1:]):
+            raise ValueError("OID components must be non-negative")
         if comps[0] < 2 and comps[1] > 39:
             raise ValueError("Second component must be 39 at most")
 
