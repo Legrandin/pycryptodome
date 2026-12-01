@@ -148,6 +148,14 @@ class TestDerObject:
         der = DerObject(0x02)
         assert der == der.decode(b"\x02\x02\x01\x02")
 
+    def test_indefinite_length(self):
+        # Indefinite length (0x80) is forbidden in DER (X.690, 10.1)
+        for encoded in (b"\x30\x80", b"\x30\x80\x00\x00", b"\x04\x80\x01\x00\x00"):
+            with pytest.raises(ValueError):
+                DerObject().decode(encoded)
+            with pytest.raises(ValueError):
+                DerObject().decode(encoded, strict=True)
+
 
 class TestDerInteger:
     def testInit1(self):
@@ -564,6 +572,11 @@ class TestDerSequence:
             der.decode(b"\x30\x81\x03\x02\x01\x01")
         with pytest.raises(ValueError):
             der.decode(b"\x30\x04\x02\x81\x01\x01")
+        # Indefinite length (BER only)
+        with pytest.raises(ValueError):
+            der.decode(b"\x30\x80\x02\x01\x01\x00\x00")
+        with pytest.raises(ValueError):
+            der.decode(b"\x30\x04\x02\x80\x00\x00")
 
     def test_expected_nr_elements(self):
         der_bin = DerSequence([1, 2, 3]).encode()

@@ -254,6 +254,8 @@ class DerObject:
         length = s.read_byte()
 
         if length > 127:
+            if length == 0x80:
+                raise ValueError("Invalid DER: indefinite length is not allowed")
             encoded_length = s.read(length & 0x7F)
             if encoded_length[0] == 0:
                 raise ValueError("Invalid DER: length has leading zero")
