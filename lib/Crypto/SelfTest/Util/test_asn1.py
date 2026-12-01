@@ -730,6 +730,27 @@ class TestDerObjectId:
         with pytest.raises(ValueError):
             der.encode()
 
+    @pytest.mark.parametrize(
+        "oid",
+        [
+            "-1.0",
+            "-1.39",
+            "0.-1",
+            "1.-1",
+            "1.-40",
+            "2.-1",
+            "2.-38",
+            "2.-80",
+            "2.-81",
+            "1.2.-1",
+            "1.2.840.-113549.1",
+        ],
+    )
+    def test_encode_negative_components(self, oid):
+        der = DerObjectId(oid)
+        with pytest.raises(ValueError):
+            der.encode()
+
     ####
 
     def testDecode1(self):
