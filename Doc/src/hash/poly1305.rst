@@ -36,21 +36,22 @@ This is an example showing how to validate the MAC above::
     ... except ValueError:
     ...   print("The message or the key is wrong")
 
-Note that you can get the MAC tag in one line::
+Note that you can pass the data to ``new()`` and get the MAC tag from the same object::
 
-    >>> binary_tag = Poly1305.new(key=secret, cipher=AES, data=b'Hello').digest()
+    >>> mac = Poly1305.new(key=secret, cipher=AES, data=b'Hello')
+    >>> binary_tag = mac.digest()
 
 Or, for a hexadecimal string::
 
-    >>> hex_tag = Poly1305.new(key=secret, cipher=AES, data=b'Hello').hexdigest()
+    >>> hex_tag = mac.hexdigest()
 
-Equivalently, you can verify a tag with a single line::
+Equivalently, you can verify a tag with a single line, as long as you pass the nonce that was used to create it::
 
-    >>> Poly1305.new(key=secret, cipher=AES, data=b'Hello').verify(binary_tag)
+    >>> Poly1305.new(key=secret, cipher=AES, nonce=mac.nonce, data=b'Hello').verify(binary_tag)
 
 or::
 
-    >>> Poly1305.new(key=secret, cipher=AES, data=b'Hello').hexverify(hex_tag)
+    >>> Poly1305.new(key=secret, cipher=AES, nonce=mac.nonce, data=b'Hello').hexverify(hex_tag)
 
 .. _defined: https://cr.yp.to/mac/poly1305-20050329.pdf
 
