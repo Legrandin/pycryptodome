@@ -69,7 +69,8 @@ class StrongRandom:
         if step == 0:
             raise ValueError("randrange step argument must not be zero")
 
-        num_choices = ceil_div(stop - start, step)
+        # ceil((stop - start) / step), also for a negative step
+        num_choices = -(-(stop - start) // step)
         if num_choices < 0:
             num_choices = 0
         if num_choices < 1:
