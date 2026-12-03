@@ -85,6 +85,14 @@ class TestSimple:
             random.randrange(1, "2", step)
         with pytest.raises(ValueError):
             random.randrange(start, stop, 0)
+        # Negative step
+        assert random.randrange(10, 0, -1) in range(10, 0, -1)
+        for _ in range(100):
+            assert random.randrange(10, 0, -3) in (10, 7, 4, 1)
+            assert random.randrange(stop, start, -step) in range(stop, start, -step)
+        assert random.randrange(5, 4, -1) == 5
+        with pytest.raises(ValueError):
+            random.randrange(0, 10, -1)
         # Test randint
         x = random.randint(start, stop)
         y = random.randint(start, stop)
