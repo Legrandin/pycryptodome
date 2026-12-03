@@ -9,11 +9,11 @@ All modules are installed under the ``Crypto`` package.
 You can test everything is right with::
 
     pip install pytest pycryptodome-test-vectors
-    python -m Crypto.SelfTest
+    python -m Crypto.SelfTest --skip-slow-tests
 
 This runs the complete test suite, which takes a few minutes.
-Add ``--skip-slow-tests`` for a quicker check that skips the most
-time-consuming test vectors.
+Remove ``--skip-slow-tests`` for a thorough check that also
+includes the most time-consuming test vectors.
 
 One must avoid having both PyCrypto and PyCryptodome installed
 at the same time, as they will interfere with each other.
@@ -32,34 +32,46 @@ Compiling in Linux Ubuntu
 
 For Python 3.x::
 
-        $ sudo apt-get install build-essential python3-dev
-        $ pip install pycryptodome
+        $ sudo apt install build-essential python3-dev python3-venv
+        $ python3 -m venv ~/ve3
+        $ source ~/ve3/bin/activate
+        $ pip install --no-binary :all: -v pycryptodome
+
         $ pip install pytest pycryptodome-test-vectors
-        $ python3 -m Crypto.SelfTest
+        $ python3 -m Crypto.SelfTest --skip-slow-tests
 
 For PyPy::
 
-        $ sudo apt-get install build-essential pypy-dev
-        $ pip install pycryptodome
+        $ sudo apt install build-essential pypy3-dev pypy3-venv
+        $ pypy3 -m venv ~/ve3
+        $ source ~/ve3/bin/activate
+        $ pip install --no-binary :all: -v pycryptodome
+
         $ pip install pytest pycryptodome-test-vectors
-        $ pypy -m Crypto.SelfTest
+        $ python3 -m Crypto.SelfTest --skip-slow-tests
 
 Compiling in Linux Fedora
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
 For Python 3.x::
 
-        $ sudo yum install gcc python3-devel
-        $ pip install pycryptodome
+        $ sudo dnf install gcc python3-devel
+        $ python3 -m venv ~/ve3
+        $ source ~/ve3/bin/activate
+        $ pip install --no-binary :all: -v pycryptodome
+
         $ pip install pytest pycryptodome-test-vectors
         $ python3 -m Crypto.SelfTest
 
 For PyPy::
 
-        $ sudo yum install gcc pypy-devel
-        $ pip install pycryptodome
+        $ sudo dnf install gcc pypy3-devel
+        $ pypy3 -m venv ~/ve3
+        $ source ~/ve3/bin/activate
+        $ pip install --no-binary :all: -v pycryptodome
+
         $ pip install pytest pycryptodome-test-vectors
-        $ pypy -m Crypto.SelfTest
+        $ pypy3 -m Crypto.SelfTest
 
 Compiling in Linux openSUSE
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -67,10 +79,12 @@ Compiling in Linux openSUSE
 For Python 3.x::
 
         $ sudo zypper install gcc python3-devel
-        $ pip install pycryptodome
+        $ python3 -m venv ~/ve3
+        $ source ~/ve3/bin/activate
+        $ pip install --no-binary :all: -v pycryptodome
+
         $ pip install pytest pycryptodome-test-vectors
         $ python3 -m Crypto.SelfTest
-
 
 Windows (from sources)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
