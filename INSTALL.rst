@@ -61,6 +61,16 @@ For PyPy::
         $ pip install pytest pycryptodome-test-vectors
         $ pypy -m Crypto.SelfTest
 
+Compiling in Linux openSUSE
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+For Python 3.x::
+
+        $ sudo zypper install gcc python3-devel
+        $ pip install pycryptodome
+        $ pip install pytest pycryptodome-test-vectors
+        $ python3 -m Crypto.SelfTest
+
 
 Windows (from sources)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
