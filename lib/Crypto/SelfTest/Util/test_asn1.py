@@ -328,6 +328,23 @@ class TestDerInteger:
         with pytest.raises(ValueError):
             number.decode(b"\x02\x02\x00\x7f", strict=True)
 
+    def testStrictNegativeRedundantFF(self):
+        number = DerInteger()
+
+        # -128 is minimally encoded as 0x80, not 0xFF80
+        number.decode(b"\x02\x02\xff\x80")
+        assert number.value == -128
+        with pytest.raises(ValueError):
+            number.decode(b"\x02\x02\xff\x80", strict=True)
+        with pytest.raises(ValueError):
+            number.decode(b"\x02\x02\xff\xff", strict=True)
+
+        # Minimal encodings are still accepted
+        assert number.decode(b"\x02\x01\x80", strict=True).value == -128
+        assert number.decode(b"\x02\x02\xff\x7f", strict=True).value == -129
+        assert number.decode(b"\x02\x02\x00\x80", strict=True).value == 128
+        assert number.decode(b"\x02\x01\xff", strict=True).value == -1
+
     ###
 
     def testErrDecode1(self):
