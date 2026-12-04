@@ -1,5 +1,6 @@
 import struct
 from collections import deque
+from hmac import compare_digest
 from types import ModuleType
 from typing import Union
 
@@ -121,7 +122,7 @@ class KWMode:
 
         pt = W_inverse(self._cipher, ciphertext)
 
-        if pt[:8] != b"\xa6\xa6\xa6\xa6\xa6\xa6\xa6\xa6":
+        if not compare_digest(pt[:8], b"\xa6\xa6\xa6\xa6\xa6\xa6\xa6\xa6"):
             raise ValueError("Incorrect integrity check value")
         self._done = True
 
