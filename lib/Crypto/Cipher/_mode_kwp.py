@@ -1,4 +1,5 @@
 import struct
+from hmac import compare_digest
 from types import ModuleType
 from typing import Union
 
@@ -97,7 +98,7 @@ class KWPMode:
         else:
             S = W_inverse(self._cipher, ciphertext)
 
-        if S[:4] != b"\xa6\x59\x59\xa6":
+        if not compare_digest(S[:4], b"\xa6\x59\x59\xa6"):
             raise ValueError("Incorrect decryption")
 
         Plen = struct.unpack(">I", S[4:8])[0]
@@ -106,7 +107,7 @@ class KWPMode:
         if padlen < 0 or padlen > 7:
             raise ValueError("Incorrect decryption")
 
-        if S[len(S) - padlen :] != b"\x00" * padlen:
+        if not compare_digest(S[len(S) - padlen :], b"\x00" * padlen):
             raise ValueError("Incorrect decryption")
 
         return S[8 : len(S) - padlen]
