@@ -208,6 +208,8 @@ class Shamir:
         size = len(secret)
         if size not in _IRR_POLY:
             raise ValueError("The secret must be 16 or 32 bytes long")
+        if not 1 <= k <= n:
+            raise ValueError("k and n must satisfy 1 <= k <= n")
 
         #
         # We create a polynomial with random coefficients
@@ -290,6 +292,8 @@ class Shamir:
         for x in shares:
             if len(x[1]) != size:
                 raise ValueError("The shares must all have the same length")
+            if not 0 < x[0] < (1 << (8 * size)):
+                raise ValueError("Invalid share index")
             idx = _Element(x[0], size)
             value = _Element(x[1], size)
             if any(y[0] == idx for y in gf_shares):

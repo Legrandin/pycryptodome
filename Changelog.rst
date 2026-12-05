@@ -11,6 +11,10 @@ Resolved issues
 * GH#984: ``DerObjectId.encode()`` raises ``ValueError`` for an OID with a negative component
   (instead of looping forever, or encoding a different OID). Thanks to amirulian.
   It also rejects components that are not plain ASCII digits, such as ``+3``, ``2_0``, spaces.
+* ``Shamir.split()`` raises ``ValueError`` unless ``1 <= k <= n`` (with ``k <= 0`` every share
+  was the secret itself), and ``Shamir.combine()`` raises ``ValueError`` for a share index
+  that is not a non-zero field element (a negative index made it loop forever).
+  Thanks to 0xrichardlu.
 
 4.7.0 (30 November 2026)
 +++++++++++++++++++++++++

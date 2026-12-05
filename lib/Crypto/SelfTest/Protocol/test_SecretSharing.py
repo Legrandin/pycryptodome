@@ -363,6 +363,17 @@ class TestShamir:
         with pytest.raises(ValueError):
             Shamir.combine(shares)
 
+    @pytest.mark.parametrize("k,n", [(0, 3), (-3, 3), (4, 3), (1, 0)])
+    def test_invalid_threshold(self, k, n):
+        with pytest.raises(ValueError):
+            Shamir.split(k, n, bytes(16))
+
+    @pytest.mark.parametrize("idx", [0, -1, 1 << 128])
+    def test_invalid_share_index(self, idx):
+        shares = Shamir.split(2, 3, bytes(16))
+        with pytest.raises(ValueError):
+            Shamir.combine([(idx, shares[0][1]), shares[1]])
+
     def test_mixed_share_lengths(self):
         shares16 = Shamir.split(2, 3, bytes(16))
         shares32 = Shamir.split(2, 3, bytes(32))
