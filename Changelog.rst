@@ -13,6 +13,10 @@ Resolved issues
   It also rejects components that are not plain ASCII digits, such as ``+3``, ``2_0``, spaces.
 * GH#988: ``DerInteger.decode()`` with ``strict=True`` rejects a negative number with a redundant
   leading ``0xFF``. Thanks to mokshupadhyay.
+* GH#990: ``Shamir.split()`` raises ``ValueError`` unless ``1 <= k <= n`` (with ``k <= 0`` every share
+  was the secret itself), and ``Shamir.combine()`` raises ``ValueError`` for a share index
+  that is not a non-zero field element (a negative index made it loop forever).
+  Thanks to 0xrichardlu.
 
 4.7.0 (30 November 2026)
 +++++++++++++++++++++++++
