@@ -3,8 +3,9 @@
 
 """Hybrid keys: a post-quantum key combined with a traditional one.
 
-Currently, the only supported keys are those of the hybrid KEM X-Wing
-(ML-KEM-768 combined with X25519).
+Currently, the keys of the hybrid KEMs of draft-irtf-cfrg-concrete-hybrid-kems
+(ML-KEM combined with ECDH): X-Wing (ML-KEM-768 with X25519),
+and, provisionally, ML-KEM-768 with P-256 and ML-KEM-1024 with P-384.
 """
 
 from __future__ import annotations
@@ -21,9 +22,12 @@ from Crypto.Util._typing import RNG, Buffer
 
 __all__ = [
     "ParamSet",
+    "MLKEM768_P256_DRAFT",
     "MLKEM768_X25519",
+    "MLKEM1024_P384_DRAFT",
     "HybridKey",
     "generate",
+    "construct",
 ]
 
 
@@ -39,29 +43,58 @@ class ParamSet(Enum):
     """The combinations of a post-quantum and a traditional algorithm.
     The value of each member is the name of the combination.
 
-    Currently, the only member is a hybrid KEM (draft-irtf-cfrg-concrete-hybrid-kems, Section 4)."""
+    Currently, all members are hybrid KEMs (draft-irtf-cfrg-concrete-hybrid-kems, Section 4).
+
+    The members with the suffix ``_DRAFT`` are provisional: they follow revision 04
+    of the draft, which is not final yet. Once it is, the final version will get
+    the name without the suffix (the same member, if nothing changed)."""
+
+    MLKEM768_P256_DRAFT = "MLKEM768-P256"
+    """ML-KEM-768 and ECDH on NIST P-256 (provisional)"""
 
     MLKEM768_X25519 = "MLKEM768-X25519"
     """ML-KEM-768 and X25519 (same as X-Wing)"""
 
+    MLKEM1024_P384_DRAFT = "MLKEM1024-P384"
+    """ML-KEM-1024 and ECDH on NIST P-384 (provisional)"""
+
 
 # The members of ParamSet, also at the module level (Hybrid.MLKEM768_X25519)
 
+#: Same as :attr:`ParamSet.MLKEM768_P256_DRAFT`
+MLKEM768_P256_DRAFT = ParamSet.MLKEM768_P256_DRAFT
 #: Same as :attr:`ParamSet.MLKEM768_X25519`
 MLKEM768_X25519 = ParamSet.MLKEM768_X25519
+#: Same as :attr:`ParamSet.MLKEM1024_P384_DRAFT`
+MLKEM1024_P384_DRAFT = ParamSet.MLKEM1024_P384_DRAFT
 
 
 class _Config(NamedTuple):
     pq: MLKEM.ParamSet
     # The traditional component (a nominal group)
+    curve: str
     seed_len: int  # Nseed: the input of RandomScalar
+    scalar_len: int  # Nscalar
     elem_len: int  # Nelem: the encoding of a point
+    order: int  # 0 for Curve25519 (no rejection sampling)
     label: bytes
 
 
-# Sections 3.1.2 and 4 of draft-irtf-cfrg-concrete-hybrid-kems
+_P256_ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+_P384_ORDER = int(
+    "ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973",
+    16,
+)
+
+# Sections 3.1.1, 3.1.2 and 4 of draft-irtf-cfrg-concrete-hybrid-kems (revision 04)
 _configs = {
-    ParamSet.MLKEM768_X25519: _Config(MLKEM.ML_KEM_768, 32, 32, b"\\.//^\\"),
+    ParamSet.MLKEM768_P256_DRAFT: _Config(
+        MLKEM.ML_KEM_768, "NIST P-256", 128, 32, 65, _P256_ORDER, b"MLKEM768-P256"
+    ),
+    ParamSet.MLKEM768_X25519: _Config(MLKEM.ML_KEM_768, "Curve25519", 32, 32, 32, 0, b"\\.//^\\"),
+    ParamSet.MLKEM1024_P384_DRAFT: _Config(
+        MLKEM.ML_KEM_1024, "NIST P-384", 48, 48, 97, _P384_ORDER, b"MLKEM1024-P384"
+    ),
 }
 
 
@@ -73,18 +106,28 @@ def _check_param_set(param_set: ParamSet) -> _Config:
 
 def _random_scalar(cfg: _Config, seed: bytes) -> EccKey:
     """RandomScalar of the nominal group: return the private ECC key for a seed
-    of Nseed bytes."""
+    of Nseed bytes (rejection sampling for the NIST curves)."""
 
     assert len(seed) == cfg.seed_len
-    return ECC.construct(curve="Curve25519", seed=seed)
+
+    if cfg.curve == "Curve25519":
+        return ECC.construct(curve="Curve25519", seed=seed)
+
+    for start in range(0, cfg.seed_len, cfg.scalar_len):
+        d = int.from_bytes(seed[start : start + cfg.scalar_len], "big")
+        if 0 < d < cfg.order:
+            return ECC.construct(curve=cfg.curve, d=d)
+    raise ValueError("Rejection sampling failed")
 
 
 def _import_point(cfg: _Config, encoded: bytes) -> EccKey:
-    """Decode a point (Nelem bytes)."""
+    """Decode a point (Nelem bytes, uncompressed for the NIST curves)."""
 
     if len(encoded) != cfg.elem_len:
         raise ValueError("Incorrect length of the ECDH point")
-    return import_x25519_public_key(encoded)
+    if cfg.curve == "Curve25519":
+        return import_x25519_public_key(encoded)
+    return ECC.import_key(encoded, curve_name=cfg.curve)
 
 
 def _element_to_shared_secret(priv: EccKey, pub: EccKey) -> bytes:
@@ -100,7 +143,7 @@ class HybridKey:
     For the hybrid KEMs, an ML-KEM key and an ECDH key,
     as in draft-irtf-cfrg-concrete-hybrid-kems.
     Do not instantiate directly.
-    Use :func:`generate` instead.
+    Use :func:`generate` or :func:`construct` instead.
 
     :ivar param_set: The combination of algorithms.
     :vartype param_set: :class:`ParamSet`
@@ -144,7 +187,7 @@ class HybridKey:
             self._key_pq = MLKEM.construct(param_set=self._cfg.pq, seed=seed_full[:64])
             self._key_t = _random_scalar(self._cfg, seed_full[64:])
             self._ek_t = self._key_t.public_key().export_key(format="raw")
-            if pk is not None and bytes(pk) != self._pk:
+            if pk is not None and bytes(pk) != self.pk:
                 raise ValueError("The private and the public keys do not match")
         elif pk is not None:
             pk = bytes(pk)
@@ -167,7 +210,7 @@ class HybridKey:
         if other.has_private() != self.has_private():
             return False
 
-        return other.param_set == self.param_set and other._pk == self._pk
+        return other.param_set == self.param_set and other.pk == self.pk
 
     def __repr__(self) -> str:
         return "HybridKey(param_set=%s, private=%s)" % (self.param_set, self.has_private())
@@ -179,7 +222,7 @@ class HybridKey:
 
             raise PicklingError("A private hybrid key cannot be pickled")
         # The ECC key cannot be pickled: only keep the encoding
-        return {"param_set": self.param_set, "pk": self._pk}
+        return {"param_set": self.param_set, "pk": self.pk}
 
     def __setstate__(self, state: dict[str, Any]) -> None:
         self.__init__(param_set=state["param_set"], pk=state["pk"])  # type: ignore[misc]
@@ -190,10 +233,25 @@ class HybridKey:
         return self._seed is not None
 
     @property
-    def _pk(self) -> bytes:
-        # The public key: the post-quantum public key, followed by the traditional one.
-        # For the hybrid KEMs, it is the encapsulation key: the ML-KEM public key,
-        # followed by the ECDH public key.
+    def seed(self) -> bytes:
+        """The seed of the private key, from which all its components are derived
+        (32 bytes for the hybrid KEMs: the decapsulation key).
+
+        It is the only secret to keep: pass it to :func:`construct` to get the key back.
+        """
+
+        if self._seed is None:
+            raise ValueError("This is not a private hybrid key")
+        return self._seed
+
+    @property
+    def pk(self) -> bytes:
+        """The public key, made of the post-quantum public key followed by the traditional one.
+
+        For the hybrid KEMs, it is the encapsulation key: the ML-KEM public key,
+        followed by the ECDH public key.
+        """
+
         return self._key_pq.ek + self._ek_t
 
     def public_key(self) -> HybridKey:
@@ -203,7 +261,7 @@ class HybridKey:
             a new :class:`HybridKey` object
         """
 
-        return HybridKey(param_set=self.param_set, pk=self._pk)
+        return HybridKey(param_set=self.param_set, pk=self.pk)
 
     def _combine(self, ss_pq: bytes, ss_t: bytes, ct_t: bytes) -> bytes:
         # C2PRICombiner, with SHA3-256 as KDF
@@ -276,17 +334,34 @@ def generate(*, param_set: ParamSet, randfunc: Optional[RNG] = None) -> HybridKe
     return HybridKey(param_set=param_set, seed=randfunc(_SEED_LEN))
 
 
-def _construct(
+def construct(
     *,
     param_set: ParamSet,
     seed: Optional[Buffer] = None,
     pk: Optional[Buffer] = None,
 ) -> HybridKey:
-    """Build a hybrid key (private or public) from its seed and/or its public key.
+    """Build a hybrid key (private or public) from its seed and/or its public key,
+    as returned by the attributes :attr:`HybridKey.seed` and :attr:`HybridKey.pk`.
 
-    For the hybrid KEMs, the seed is the 32-byte decapsulation key, and the public key
-    is the encapsulation key: the ML-KEM public key, followed by the X25519 public key.
+    Args:
+      param_set (:class:`ParamSet`):
+        Mandatory. The combination of algorithms, for instance ``Hybrid.MLKEM768_X25519``.
 
-    Not public yet: hybrid keys can only be generated and used with HPKE."""
+      seed (bytes):
+        The seed of a private key. For the hybrid KEMs,
+        it is the 32-byte decapsulation key.
+
+      pk (bytes):
+        The public key. For the hybrid KEMs, it is the encapsulation key:
+        the ML-KEM public key, followed by the ECDH public key.
+        The ML-KEM public key must pass the modulus check of FIPS 203 (Section 7.2),
+        and the ECDH public key must be a valid point.
+
+    At least one of ``seed`` and ``pk`` must be present.
+    If both are present, they must match, otherwise :class:`ValueError` is raised.
+
+    Returns:
+      :class:`HybridKey` : a new hybrid key object
+    """
 
     return HybridKey(param_set=param_set, seed=seed, pk=pk)
