@@ -486,6 +486,8 @@ _PQ_KEMS = {
     0x0040: (MLKEM, MLKEM.ML_KEM_512, 768),
     0x0041: (MLKEM, MLKEM.ML_KEM_768, 1088),
     0x0042: (MLKEM, MLKEM.ML_KEM_1024, 1568),
+    0x0050: (Hybrid, Hybrid.MLKEM768_P256_DRAFT, 1153),
+    0x0051: (Hybrid, Hybrid.MLKEM1024_P384_DRAFT, 1665),
     0x647A: (Hybrid, Hybrid.MLKEM768_X25519, 1120),
 }
 
@@ -495,7 +497,7 @@ def _import_pq_key(kem_id, seed=None, pub=None):
     module, param_set, _ = _PQ_KEMS[kem_id]
     if module is MLKEM:
         return MLKEM.construct(param_set=param_set, seed=seed, ek=pub)
-    return Hybrid._construct(param_set=param_set, seed=seed, pk=pub)
+    return Hybrid.construct(param_set=param_set, seed=seed, pk=pub)
 
 
 # The KDF implied by each KEM
@@ -503,6 +505,8 @@ _PQ_KDF = {
     0x0040: 0x0001,
     0x0041: 0x0001,
     0x0042: 0x0002,
+    0x0050: 0x0001,
+    0x0051: 0x0002,
     0x647A: 0x0001,
 }
 
@@ -574,7 +578,8 @@ class TestHPKE_PQ:
 
         # An invalid ECDH point
         if _PQ_KEMS[kem_id][0] is Hybrid:
-            bad_enc = enc[:-32] + bytes(32)
+            elem_len = {0x0050: 65, 0x0051: 97, 0x647A: 32}[kem_id]
+            bad_enc = enc[:-elem_len] + bytes(elem_len)
             with pytest.raises(DeserializeError):
                 HPKE.new(receiver_key=key, aead_id=HPKE.AEAD.AES128_GCM, enc=bad_enc)
 
@@ -620,8 +625,7 @@ def _load_pq_test_vectors():
             )
         ]
 
-    # Only the KEMs of draft-ietf-hpke-pq that we support (not MLKEM768-P256 and
-    # MLKEM1024-P384), and the KDF that HPKE uses for them:
+    # Only the KEMs of draft-ietf-hpke-pq, and the KDF that HPKE uses for them:
     # the one-stage KDFs (SHAKE and TurboSHAKE) are not supported
     return [
         pytest.param(

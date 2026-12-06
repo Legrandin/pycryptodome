@@ -109,7 +109,8 @@ Asymmetric keys (generation, import and export)
 * :doc:`ML-DSA </src/public_key/mldsa>` (FIPS 204): ML-DSA-44, ML-DSA-65 and ML-DSA-87
 * :doc:`ML-KEM </src/public_key/mlkem>` (FIPS 203): ML-KEM-512, ML-KEM-768 and ML-KEM-1024,
   for use with HPKE only (no direct encapsulation or decapsulation)
-* :doc:`Hybrid KEM </src/public_key/hybrid>`: MLKEM768-X25519 (X-Wing), for use with HPKE only
+* :doc:`Hybrid KEMs </src/public_key/hybrid>`: MLKEM768-X25519 (X-Wing), and provisionally
+  MLKEM768-P256 and MLKEM1024-P384, for use with HPKE only
 * :doc:`SLH-DSA </src/public_key/slhdsa>` (FIPS 205): all twelve parameter sets
   (SHA2 and SHAKE, small or fast), and the six of the SP 800-230 draft (experimental)
 * :doc:`DSA </src/public_key/dsa>`
@@ -126,13 +127,13 @@ Formats for asymmetric keys
 * X.509 ``SubjectPublicKeyInfo``, and public keys in X.509 certificates (import only)
 * OpenSSH: public keys (import and export), and private keys of RSA and ECC,
   also encrypted (import only)
-* Raw encoding of Ed25519, Ed448, X25519 and X448 keys
+* Raw encoding of Ed25519, Ed448, X25519 and X448 keys, and of hybrid KEM keys
 
 Asymmetric encryption
 ~~~~~~~~~~~~~~~~~~~~~
 
 * :ref:`HPKE <hpke>` (RFC 9180), in all four modes (base, PSK, auth, auth-PSK), with AES-GCM or ChaCha20-Poly1305,
-  also post-quantum with ML-KEM or the hybrid KEM X-Wing (draft-ietf-hpke-pq)
+  also post-quantum with ML-KEM or a hybrid KEM such as X-Wing (draft-ietf-hpke-pq)
 * :doc:`RSAES-OAEP </src/cipher/oaep>` (PKCS#1)
 * :doc:`RSAES-PKCS1-v1_5 </src/cipher/pkcs1_v1_5>` (PKCS#1) :legacy:`legacy`
 
@@ -140,7 +141,7 @@ Key encapsulation (only as part of HPKE)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 * :doc:`ML-KEM </src/public_key/mlkem>` (FIPS 203)
-* :doc:`Hybrid KEM </src/public_key/hybrid>`: MLKEM768-X25519 (X-Wing)
+* :doc:`Hybrid KEMs </src/public_key/hybrid>`: MLKEM768-X25519 (X-Wing), MLKEM768-P256 and MLKEM1024-P384
 
 Digital signatures
 ~~~~~~~~~~~~~~~~~~
