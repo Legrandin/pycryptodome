@@ -8,7 +8,7 @@ New features
 ------------
 * ``Crypto.PublicKey.Hybrid``: hybrid keys can be exported and imported, in their raw form:
   the attributes ``seed`` (private key) and ``pk`` (public key) of ``HybridKey``,
-  and the function ``construct()``. These are the encodings of X-Wing and Go's ``crypto/hpke``.
+  and the function ``construct()``.
 * ``Crypto.PublicKey.Hybrid`` and ``Crypto.Protocol.HPKE``: the hybrid KEMs MLKEM768-P256
   and MLKEM1024-P384 (HPKE KEM IDs 0x0050 and 0x0051), **provisional**: they follow
   draft-irtf-cfrg-concrete-hybrid-kems-04 and draft-ietf-hpke-pq-05, hence the names
