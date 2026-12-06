@@ -995,6 +995,21 @@ class NatIntegerTests:
         d = Integer.from_bytes(b"\x01", _min_bits=1000)
         assert d._bits == 1000
 
+    def test_from_bytes_shrink_after_len(self):
+        """Another thread shrinks a bytearray right after its length is read,
+        but before its buffer is held: C code must not read past the new end"""
+
+        class ShrinkingBytearray(bytearray):
+            def __len__(self):
+                length = super().__len__()
+                if length > 16:
+                    del self[16:]
+                return length
+
+        data = ShrinkingBytearray(b"\xaa" * 1024)
+        v = self.Integer.from_bytes(data)
+        assert v in (int.from_bytes(b"\xaa" * 1024, "big"), int.from_bytes(b"\xaa" * 16, "big"))
+
     def test_resize(self):
         a = self.Integer(5, _min_bits=256)
         a._resize(3)

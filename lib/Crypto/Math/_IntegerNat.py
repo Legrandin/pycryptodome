@@ -31,7 +31,7 @@ from Crypto.Util._raw_api import (
     VoidPointer,
     backend,
     c_size_t,
-    c_uint8_ptr,
+    c_uint8_ptr_len,
     c_ulonglong,
     create_string_buffer,
     get_raw_buffer,
@@ -281,13 +281,13 @@ class IntegerNat(IntegerBase):
     ) -> IntegerNat:
         if byteorder not in ("big", "little"):
             raise ValueError("Incorrect byteorder")
-        length = len(byte_string)
+        # The length of the memory that C code gets, not len(byte_string):
+        # another thread could shrink a bytearray in between
+        byte_ptr, length = c_uint8_ptr_len(byte_string)
         result = cls._make(max(8 * length, _min_bits))
         result._public = public
         _check(
-            _lib.nat_from_bytes(
-                result._p.get(), c_uint8_ptr(byte_string), c_size_t(length), int(byteorder == "little")
-            ),
+            _lib.nat_from_bytes(result._p.get(), byte_ptr, c_size_t(length), int(byteorder == "little")),
             "nat_from_bytes",
         )
         return result
