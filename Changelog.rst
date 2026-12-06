@@ -17,6 +17,8 @@ Resolved issues
   was the secret itself), and ``Shamir.combine()`` raises ``ValueError`` for a share index
   that is not a non-zero field element (a negative index made it loop forever).
   Thanks to 0xrichardlu.
+* GH#991: ``Integer.from_bytes()`` could read past the end of a ``bytearray``
+  that another thread shrinks during the call. Thanks to zul5050.
 
 4.7.0 (30 November 2026)
 +++++++++++++++++++++++++
