@@ -19,7 +19,9 @@
 # SOFTWARE.
 # ===================================================================
 
+import base64
 import re
+import struct
 from binascii import unhexlify
 from io import BytesIO
 
@@ -27,6 +29,10 @@ import pytest
 
 from Crypto.PublicKey import DSA
 from Crypto.Util._bytes import tobytes
+
+
+def _ssh_string(data):
+    return struct.pack(">I", len(data)) + data
 
 
 class TestImportKey:
@@ -245,6 +251,27 @@ tBxWrkP9MA2JJi5O/YmUP5mmUbA4iAQWAhRevZo/C4IGnZhCCYazFCFQJXVgZQ==
             assert self.p == key_obj.p
             assert self.q == key_obj.q
             assert self.g == key_obj.g
+
+    @pytest.mark.parametrize("extra", [_ssh_string(b"extra"), _ssh_string(b""), struct.pack(">I", 9) + b"AB"])
+    def test_import_openssh_public_trailing_data(self, extra):
+        """An OpenSSH public key carries exactly the fields of RFC 4253"""
+
+        blob = base64.b64decode(self.ssh_pub.split(b" ")[1])
+        assert DSA.import_key(b"ssh-dss " + base64.b64encode(blob)).y == self.y
+        with pytest.raises(ValueError, match="Too much data in the OpenSSH public key"):
+            DSA.import_key(b"ssh-dss " + base64.b64encode(blob + extra))
+
+    def test_import_openssh_public_truncated(self):
+        blob = base64.b64decode(self.ssh_pub.split(b" ")[1])
+        with pytest.raises(ValueError, match="Truncated OpenSSH public key"):
+            DSA.import_key(b"ssh-dss " + base64.b64encode(blob[:-4]))
+
+    @pytest.mark.parametrize("key_type", [b"", b"ssh-rsa", b"ssh-dss2"])
+    def test_import_openssh_public_key_type_mismatch(self, key_type):
+        blob = base64.b64decode(self.ssh_pub.split(b" ")[1])
+        blob = _ssh_string(key_type) + blob[4 + len(b"ssh-dss") :]
+        with pytest.raises(ValueError, match="Wrong key type in the OpenSSH public key"):
+            DSA.import_key(b"ssh-dss " + base64.b64encode(blob))
 
     def testExportKey7(self):
         tup = (self.y, self.g, self.p, self.q)

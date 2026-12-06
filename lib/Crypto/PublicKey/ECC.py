@@ -1084,17 +1084,10 @@ def _import_openssh_public(encoded):
     if len(parts) < 2 or b"\r" in line or b"\n" in line:
         raise ValueError("Not an openssh public key")
 
+    from ._openssh import read_public_key_fields
+
     try:
         keystring = binascii.a2b_base64(parts[1])
-
-        keyparts = []
-        while len(keystring) > 4:
-            lk = struct.unpack(">I", keystring[:4])[0]
-            keyparts.append(keystring[4 : 4 + lk])
-            keystring = keystring[4 + lk :]
-
-        if parts[0] != keyparts[0]:
-            raise ValueError("Mismatch in openssh public key")
 
         # NIST P curves
         if parts[0].startswith(b"ecdsa-sha2-"):
@@ -1104,14 +1097,16 @@ def _import_openssh_public(encoded):
             if not curve_name.startswith("nistp") or curve_name not in _curves:
                 raise ValueError("Unsupported ECC curve: %r" % parts[0])
             curve = _curves[curve_name]
-            if tobytes(curve.openssh) != parts[0] or keyparts[1] != tobytes(curve_name):
+            name, point = read_public_key_fields(keystring, parts[0], 2)
+            if tobytes(curve.openssh) != parts[0] or name != tobytes(curve_name):
                 raise ValueError("Mismatch in openssh public key")
 
-            ecc_key = _import_public_der(keyparts[2], curve_oid=curve.oid)
+            ecc_key = _import_public_der(point, curve_oid=curve.oid)
 
         # EdDSA
         elif parts[0] == b"ssh-ed25519":
-            x, y = _import_ed25519_public_key(keyparts[1])
+            (public_key,) = read_public_key_fields(keystring, parts[0], 1)
+            x, y = _import_ed25519_public_key(public_key)
             ecc_key = construct(curve="Ed25519", point_x=x, point_y=y)
         else:
             raise ValueError("Unsupported SSH key type: %r" % parts[0])

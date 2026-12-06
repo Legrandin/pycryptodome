@@ -19,9 +19,11 @@
 # SOFTWARE.
 # ===================================================================
 
+import base64
 import errno
 import os
 import re
+import struct
 
 import pytest
 
@@ -71,6 +73,10 @@ def der2pem(der, text="PUBLIC"):
     pem += b"".join(chunks)
     pem += ("-----END %s KEY-----" % text).encode("latin-1")
     return pem
+
+
+def _ssh_string(data):
+    return struct.pack(">I", len(data)) + data
 
 
 class TestImportKey:
@@ -286,6 +292,27 @@ Lr7UkvEtFrRhDDKMtuIIq19FrL4pUIMymPMSLBn3hJLe30Dw48GQM4UCAwEAAQ==
         key = RSA.importKey(self.rsaPublicKeyOpenSSH)
         assert key.n == self.n
         assert key.e == self.e
+
+    @pytest.mark.parametrize("extra", [_ssh_string(b"extra"), _ssh_string(b""), struct.pack(">I", 9) + b"AB"])
+    def test_import_openssh_public_trailing_data(self, extra):
+        """An OpenSSH public key carries exactly the fields of RFC 4253"""
+
+        blob = base64.b64decode(self.rsaPublicKeyOpenSSH.split(b" ")[1])
+        assert RSA.import_key(b"ssh-rsa " + base64.b64encode(blob)).n == self.n
+        with pytest.raises(ValueError, match="Too much data in the OpenSSH public key"):
+            RSA.import_key(b"ssh-rsa " + base64.b64encode(blob + extra))
+
+    def test_import_openssh_public_truncated(self):
+        blob = base64.b64decode(self.rsaPublicKeyOpenSSH.split(b" ")[1])
+        with pytest.raises(ValueError, match="Truncated OpenSSH public key"):
+            RSA.import_key(b"ssh-rsa " + base64.b64encode(blob[:-4]))
+
+    @pytest.mark.parametrize("key_type", [b"", b"ssh-dss", b"ssh-rsa2"])
+    def test_import_openssh_public_key_type_mismatch(self, key_type):
+        blob = base64.b64decode(self.rsaPublicKeyOpenSSH.split(b" ")[1])
+        blob = _ssh_string(key_type) + blob[4 + len(b"ssh-rsa") :]
+        with pytest.raises(ValueError, match="Wrong key type in the OpenSSH public key"):
+            RSA.import_key(b"ssh-rsa " + base64.b64encode(blob))
 
     def testImportKey8(self):
         """Verify import of encrypted PrivateKeyInfo DER SEQUENCE"""

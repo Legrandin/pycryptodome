@@ -765,17 +765,12 @@ def import_key(
 
     if extern_key.startswith(b"ssh-dss "):
         # This is probably a public OpenSSH key
+        from ._openssh import read_public_key_fields
+
         keystring = binascii.a2b_base64(extern_key.split(b" ")[1])
-        keyparts = []
-        while len(keystring) > 4:
-            length = struct.unpack(">I", keystring[:4])[0]
-            keyparts.append(keystring[4 : 4 + length])
-            keystring = keystring[4 + length :]
-        if keyparts[:1] == [b"ssh-dss"]:
-            if len(keyparts) < 5:
-                raise ValueError("Invalid OpenSSH DSA public key: missing components")
-            tup = [Integer.from_bytes(keyparts[x]) for x in (4, 3, 1, 2)]
-            return construct(tup)
+        fields = read_public_key_fields(keystring, b"ssh-dss", 4)
+        p, q, g, y = (Integer.from_bytes(x) for x in fields)
+        return construct((y, g, p, q))
 
     if len(extern_key) > 0 and extern_key[0] == 0x30:
         # This is probably a DER encoded key

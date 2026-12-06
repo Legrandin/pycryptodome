@@ -2546,8 +2546,29 @@ class TestImportOpenSSHCurve:
 
     def test_public_truncated(self):
         encoded = b"ecdsa-sha2-nistp256 " + base64.b64encode(_ssh_string(b"ecdsa-sha2-nistp256"))
-        with pytest.raises(ValueError, match="Error parsing SSH key type"):
+        with pytest.raises(ValueError, match="Truncated OpenSSH public key"):
             ECC._import_openssh_public(encoded)
+
+    def test_public_truncated_point(self):
+        point = ECC.generate(curve="P-256").public_key().export_key(format="SEC1")
+        encoded = _openssh_public(b"ecdsa-sha2-nistp256", b"nistp256", point)
+        blob = base64.b64decode(encoded.split(b" ")[1])
+        with pytest.raises(ValueError, match="Truncated OpenSSH public key"):
+            ECC.import_key(b"ecdsa-sha2-nistp256 " + base64.b64encode(blob[:-4]))
+
+    @pytest.mark.parametrize("extra", [_ssh_string(b"extra"), _ssh_string(b""), struct.pack(">I", 9) + b"AB"])
+    def test_public_trailing_data(self, extra):
+        point = ECC.generate(curve="P-256").public_key().export_key(format="SEC1")
+        encoded = _openssh_public(b"ecdsa-sha2-nistp256", b"nistp256", point)
+        blob = base64.b64decode(encoded.split(b" ")[1])
+        with pytest.raises(ValueError, match="Too much data in the OpenSSH public key"):
+            ECC.import_key(b"ecdsa-sha2-nistp256 " + base64.b64encode(blob + extra))
+
+    def test_public_key_type_mismatch(self):
+        point = ECC.generate(curve="P-256").public_key().export_key(format="SEC1")
+        blob = _ssh_string(b"ssh-rsa") + _ssh_string(b"nistp256") + _ssh_string(point)
+        with pytest.raises(ValueError, match="Wrong key type in the OpenSSH public key"):
+            ECC.import_key(b"ecdsa-sha2-nistp256 " + base64.b64encode(blob))
 
 
 class TestImport_Ed25519:

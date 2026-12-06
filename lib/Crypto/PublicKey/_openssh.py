@@ -39,6 +39,35 @@ def read_string(data: bytes) -> tuple[str, bytes]:
     return s.decode("latin-1"), d
 
 
+def read_public_key_fields(blob: bytes, key_type: bytes, nr_fields: int) -> list[bytes]:
+    """The ``nr_fields`` fields that follow the key type in the blob of an
+    OpenSSH public key (RFC 4253, Section 6.6).
+
+    The blob must name ``key_type`` and then carry exactly ``nr_fields`` fields,
+    with nothing truncated and nothing left over, as OpenSSH requires: otherwise
+    the same key could be imported from an unbounded number of different lines.
+    """
+
+    def read(data):
+        try:
+            return read_bytes(data)
+        except ValueError:
+            raise ValueError("Truncated OpenSSH public key") from None
+
+    found, data = read(blob)
+    if found != key_type:
+        raise ValueError("Wrong key type in the OpenSSH public key: %r" % found[:64])
+
+    fields = []
+    for _ in range(nr_fields):
+        field, data = read(data)
+        fields.append(field)
+    if data:
+        raise ValueError("Too much data in the OpenSSH public key")
+
+    return fields
+
+
 def check_padding(pad: bytes) -> None:
     for v, x in enumerate(pad):
         if x != ((v + 1) & 0xFF):
