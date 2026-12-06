@@ -1,7 +1,7 @@
 Hybrid keys
 ===========
 
-.. currentmodule:: Crypto.PublicKey.Hybrid
+.. module:: Crypto.PublicKey.Hybrid
 
 A hybrid key combines a post-quantum key with a traditional one:
 the result stays secure as long as at least one of the two algorithms is secure.
@@ -40,20 +40,16 @@ MLKEM768-X25519 is the same as X-Wing, which is stable.
     MLKEM768-P256 and MLKEM1024-P384 are **provisional**, hence the suffix ``_DRAFT``
     of their constants. Their definition comes from drafts that are not final yet:
     revision 04 of `draft-irtf-cfrg-concrete-hybrid-kems`_
-    (which passed the last call of the CFRG, but still needs revisions)
     and revision 05 of `draft-ietf-hpke-pq`_.
 
     Once the drafts are final, the constants without the suffix
     (``Hybrid.MLKEM768_P256`` and ``Hybrid.MLKEM1024_P384``) will be added.
-    If nothing changed, they will be the same as the ``_DRAFT`` ones.
-    If something changed, they will implement the final version,
-    and the ``_DRAFT`` constants will keep the behaviour of the draft.
 
 A private key is a **seed** of 32 random bytes:
 the ML-KEM key and the ECDH key are both derived from it.
-The two private keys are never used on their own, or with another algorithm.
+The two private keys are never used on their own.
 The public key is the ML-KEM public key, followed by the ECDH public key
-(32 bytes for X25519, an uncompressed point for P-256 and P-384).
+(32 bytes for X25519, an uncompressed SEC1 point for P-256 and P-384).
 
 With this module you can generate a new hybrid KEM key, and get its public key::
 
@@ -71,12 +67,10 @@ Storing and exchanging the keys
 
 A key is fully described by its parameter set and by one of two byte strings:
 
-* :attr:`HybridKey.seed`: the 32-byte **private** key (the decapsulation key of the hybrid KEM),
+* :attr:`HybridKey.seed`: the 32-byte **private** key,
   from which all the components are derived;
-* :attr:`HybridKey.pk`: the **public** key (the encapsulation key of the hybrid KEM).
+* :attr:`HybridKey.pk`: the **public**.
 
-They are the same encodings as in X-Wing and in other implementations, for instance
-Go's ``crypto/hpke`` (``PrivateKey.Bytes()`` and ``PublicKey.Bytes()``).
 :func:`construct` rebuilds the key from either of them::
 
     >>> from Crypto.PublicKey import Hybrid
@@ -99,6 +93,18 @@ Go's ``crypto/hpke`` (``PrivateKey.Bytes()`` and ``PublicKey.Bytes()``).
 API
 ---
 
-.. automodule:: Crypto.PublicKey.Hybrid
+.. autoclass:: ParamSet
+    :members:
+    :member-order: bysource
+
+.. autodata:: MLKEM768_P256_DRAFT
+.. autodata:: MLKEM768_X25519
+.. autodata:: MLKEM1024_P384_DRAFT
+
+.. autofunction:: generate
+
+.. autofunction:: construct
+
+.. autoclass:: HybridKey
     :members:
     :member-order: bysource
