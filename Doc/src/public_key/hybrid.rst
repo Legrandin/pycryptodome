@@ -42,17 +42,12 @@ MLKEM768-X25519 is the same as X-Wing, which is stable.
     revision 04 of `draft-irtf-cfrg-concrete-hybrid-kems`_
     (which passed the last call of the CFRG, but still needs revisions)
     and revision 05 of `draft-ietf-hpke-pq`_.
-    They are compatible with other implementations of the same drafts,
-    such as Go's ``crypto/hpke``.
 
     Once the drafts are final, the constants without the suffix
     (``Hybrid.MLKEM768_P256`` and ``Hybrid.MLKEM1024_P384``) will be added.
     If nothing changed, they will be the same as the ``_DRAFT`` ones.
     If something changed, they will implement the final version,
-    and the ``_DRAFT`` constants will keep the behaviour of the draft, at least for a while,
-    so that you can migrate your keys and data.
-    The part most likely to change is how the private ECDH key is derived from the seed:
-    the same seed could then give a different key pair.
+    and the ``_DRAFT`` constants will keep the behaviour of the draft.
 
 A private key is a **seed** of 32 random bytes:
 the ML-KEM key and the ECDH key are both derived from it.
