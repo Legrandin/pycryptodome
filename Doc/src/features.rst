@@ -114,6 +114,8 @@ Asymmetric keys (generation, import and export)
   for use with HPKE only (no direct encapsulation or decapsulation)
 * :doc:`Hybrid KEMs </src/public_key/hybrid>`: MLKEM768-X25519 (X-Wing), and provisionally
   MLKEM768-P256 and MLKEM1024-P384, for use with HPKE only
+* :ref:`Composite ML-DSA keys <hybrid_composite>` (RFC 10073): ML-DSA with RSA, ECDSA (P-256, P-384, P-521),
+  Ed25519 or Ed448
 * :doc:`SLH-DSA </src/public_key/slhdsa>` (FIPS 205): all twelve parameter sets
   (SHA2 and SHAKE, small or fast), and the six of the SP 800-230 draft (experimental)
 * :doc:`DSA </src/public_key/dsa>`
@@ -125,7 +127,7 @@ Formats for asymmetric keys
 * :doc:`PEM </src/io/pem>` (also with the legacy encryption of RFC 1423)
   and :doc:`ASN.1 DER </src/util/asn1>`
 * :doc:`PKCS#8 </src/io/pkcs8>`, in clear or encrypted (with PBKDF2 or scrypt, and AES in CBC or GCM mode),
-  also for ML-DSA, ML-KEM and SLH-DSA keys
+  also for ML-DSA, ML-KEM, SLH-DSA and composite ML-DSA keys
 * PKCS#1 (RSA) and SEC1 (ECC)
 * X.509 ``SubjectPublicKeyInfo``, and public keys in X.509 certificates (import only)
 * OpenSSH: public keys (import and export), and private keys of RSA and ECC,
@@ -155,6 +157,8 @@ Digital signatures
 * :doc:`EdDSA </src/signature/eddsa>` with Ed25519 and Ed448 (RFC 8032), including the pre-hashed variants
 * :doc:`ML-DSA and HashML-DSA </src/signature/mldsa>` (FIPS 204), hedged or deterministic, also with external mu
 * :doc:`SLH-DSA and HashSLH-DSA </src/signature/slhdsa>` (FIPS 205), hedged or deterministic
+* :doc:`Composite ML-DSA </src/signature/composite>` (RFC 10073): hybrid signatures of ML-DSA
+  with RSA, ECDSA or EdDSA
 
 Key agreement
 ~~~~~~~~~~~~~

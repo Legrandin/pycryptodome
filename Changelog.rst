@@ -17,6 +17,10 @@ New features
   new modules ``Crypto.Cipher.Ascon`` (Ascon-AEAD128, with truncated tags and
   the nonce-masking option for 32-byte keys), ``Crypto.Hash.AsconHash256``,
   ``Crypto.Hash.AsconXOF128`` and ``Crypto.Hash.AsconCXOF128``.
+* Composite ML-DSA signatures (RFC 10073): ML-DSA combined with RSA, ECDSA or EdDSA,
+  as the new parameter sets ``Hybrid.MLDSA*`` of ``Crypto.PublicKey.Hybrid``
+  (with ``HybridKey.sk``, ``export_key()`` and ``import_key()`` for PKCS#8 and X.509),
+  and the new module ``Crypto.Signature.composite``. The brainpool combinations are not supported.
 
 Resolved issues
 ---------------

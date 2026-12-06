@@ -16,7 +16,7 @@ The parameter set also decides what the key can be used for.
 
 Currently, hybrid keys are used with :ref:`HPKE <hpke>`.
 They can be stored and exchanged in their raw form (see :ref:`below <hybrid_raw>`),
-but not yet in an ASN.1 format such as PKCS#8 or X.509.
+and the composite signature keys also in PKCS#8 and X.509.
 
 Hybrid KEMs (ML-KEM + ECDH)
 ---------------------------
@@ -87,6 +87,26 @@ A key is fully described by its parameter set and by one of two byte strings:
     The byte strings do not say which parameter set they belong to:
     store or agree on it separately.
 
+.. _hybrid_composite:
+
+Composite signatures (ML-DSA + RSA, ECDSA or EdDSA)
+---------------------------------------------------
+
+The parameter sets ``Hybrid.MLDSA*`` are the composite ML-DSA signatures of `RFC 10073`_
+(see :doc:`../signature/composite` for the list and for signing).
+A private key is :attr:`HybridKey.sk`: the 32-byte ML-DSA seed followed by
+the traditional private key; the public key is :attr:`HybridKey.pk`.
+Both can be rebuilt with :func:`construct`, and the keys can be exported
+with :meth:`HybridKey.export_key` and imported with :func:`import_key`
+(PKCS#8, X.509 ``SubjectPublicKeyInfo`` and certificates)::
+
+    >>> from Crypto.PublicKey import Hybrid
+    >>>
+    >>> key = Hybrid.generate(param_set=Hybrid.MLDSA65_ED25519_SHA512)
+    >>> pem = key.export_key(format="PEM", passphrase="secret")
+    >>> key2 = Hybrid.import_key(pem, "secret")
+
+.. _`RFC 10073`: https://www.rfc-editor.org/rfc/rfc10073.html
 .. _`draft-irtf-cfrg-concrete-hybrid-kems`: https://datatracker.ietf.org/doc/draft-irtf-cfrg-concrete-hybrid-kems/
 .. _`draft-ietf-hpke-pq`: https://datatracker.ietf.org/doc/draft-ietf-hpke-pq/
 
@@ -100,10 +120,28 @@ API
 .. autodata:: MLKEM768_P256_DRAFT
 .. autodata:: MLKEM768_X25519
 .. autodata:: MLKEM1024_P384_DRAFT
+.. autodata:: MLDSA44_RSA2048_PSS_SHA256
+.. autodata:: MLDSA44_RSA2048_PKCS15_SHA256
+.. autodata:: MLDSA44_ED25519_SHA512
+.. autodata:: MLDSA44_ECDSA_P256_SHA256
+.. autodata:: MLDSA65_RSA3072_PSS_SHA512
+.. autodata:: MLDSA65_RSA3072_PKCS15_SHA512
+.. autodata:: MLDSA65_RSA4096_PSS_SHA512
+.. autodata:: MLDSA65_RSA4096_PKCS15_SHA512
+.. autodata:: MLDSA65_ECDSA_P256_SHA512
+.. autodata:: MLDSA65_ECDSA_P384_SHA512
+.. autodata:: MLDSA65_ED25519_SHA512
+.. autodata:: MLDSA87_ECDSA_P384_SHA512
+.. autodata:: MLDSA87_ED448_SHAKE256
+.. autodata:: MLDSA87_RSA3072_PSS_SHA512
+.. autodata:: MLDSA87_RSA4096_PSS_SHA512
+.. autodata:: MLDSA87_ECDSA_P521_SHA512
 
 .. autofunction:: generate
 
 .. autofunction:: construct
+
+.. autofunction:: import_key
 
 .. autoclass:: HybridKey
     :members:

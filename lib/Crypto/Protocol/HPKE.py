@@ -89,7 +89,10 @@ def _kem_config(key: KemKey) -> tuple[int, int, ModuleType]:
     """Return the KEM ID, the KDF ID and the hash of the KDF for a key"""
 
     if isinstance(key, (MLKEMKey, HybridKey)):
-        return _PQ_Config[key.param_set]
+        try:
+            return _PQ_Config[key.param_set]
+        except KeyError:
+            raise ValueError(f"{key.param_set.value} is not a KEM supported by HPKE") from None
     if not isinstance(key, EccKey):
         raise TypeError("The HPKE keys must be ECC, ML-KEM or hybrid keys")
     try:

@@ -10,10 +10,13 @@ from binascii import unhexlify
 import pytest
 
 from Crypto.Hash import SHA3_256, SHAKE256
+from Crypto.Protocol import HPKE
 from Crypto.Protocol.DH import import_x25519_private_key
-from Crypto.PublicKey import ECC, MLKEM, Hybrid
+from Crypto.PublicKey import ECC, MLDSA, MLKEM, RSA, Hybrid
 from Crypto.PublicKey.Hybrid import HybridKey, ParamSet
 from Crypto.SelfTest.loader import warn_skipped_tests
+from Crypto.SelfTest.st_common import mark_slow
+from Crypto.Util.asn1 import DerSequence
 
 try:
     import pycryptodome_test_vectors  # type: ignore
@@ -23,7 +26,8 @@ except ImportError:
     test_vectors_available = False
 
 
-PARAM_SETS = list(ParamSet)
+KEM_PARAM_SETS = [ps for ps in ParamSet if ps.value.startswith("MLKEM")]
+SIG_PARAM_SETS = [ps for ps in ParamSet if ps.value.startswith("MLDSA")]
 
 # ML-KEM parameter set, length of the ECDH point (Nelem),
 # and length of the randomness for the encapsulation (Nrandom)
@@ -58,7 +62,7 @@ class TestHybridKey:
         ss, ct = pub_key2._encaps()
         assert key._decaps(ct) == ss
 
-    @pytest.mark.parametrize("param_set", PARAM_SETS)
+    @pytest.mark.parametrize("param_set", KEM_PARAM_SETS)
     def test_generate(self, param_set):
         key = Hybrid.generate(param_set=param_set)
         pk_len, _ = SIZES[param_set]
@@ -86,7 +90,30 @@ class TestHybridKey:
         assert key == Hybrid.construct(param_set=ParamSet.MLKEM768_P256_DRAFT, seed=seeds[0])
 
     def test_param_set_enum(self):
-        assert [ps.value for ps in ParamSet] == ["MLKEM768-P256", "MLKEM768-X25519", "MLKEM1024-P384"]
+        assert [ps.value for ps in ParamSet] == [
+            "MLKEM768-P256",
+            "MLKEM768-X25519",
+            "MLKEM1024-P384",
+            "MLDSA44-RSA2048-PSS-SHA256",
+            "MLDSA44-RSA2048-PKCS15-SHA256",
+            "MLDSA44-Ed25519-SHA512",
+            "MLDSA44-ECDSA-P256-SHA256",
+            "MLDSA65-RSA3072-PSS-SHA512",
+            "MLDSA65-RSA3072-PKCS15-SHA512",
+            "MLDSA65-RSA4096-PSS-SHA512",
+            "MLDSA65-RSA4096-PKCS15-SHA512",
+            "MLDSA65-ECDSA-P256-SHA512",
+            "MLDSA65-ECDSA-P384-SHA512",
+            "MLDSA65-Ed25519-SHA512",
+            "MLDSA87-ECDSA-P384-SHA512",
+            "MLDSA87-Ed448-SHAKE256",
+            "MLDSA87-RSA3072-PSS-SHA512",
+            "MLDSA87-RSA4096-PSS-SHA512",
+            "MLDSA87-ECDSA-P521-SHA512",
+        ]
+        for ps in ParamSet:
+            assert getattr(Hybrid, ps.name) is ps
+            assert ps.name in Hybrid.__all__
         assert Hybrid.MLKEM768_P256_DRAFT is ParamSet.MLKEM768_P256_DRAFT
         assert Hybrid.MLKEM768_X25519 is ParamSet.MLKEM768_X25519
         assert Hybrid.MLKEM1024_P384_DRAFT is ParamSet.MLKEM1024_P384_DRAFT
@@ -97,7 +124,7 @@ class TestHybridKey:
             with pytest.raises(TypeError):
                 Hybrid.construct(param_set=bad, seed=bytes(32))
 
-    @pytest.mark.parametrize("param_set", PARAM_SETS)
+    @pytest.mark.parametrize("param_set", KEM_PARAM_SETS)
     def test_construct(self, param_set):
         key = Hybrid.generate(param_set=param_set)
 
@@ -115,7 +142,7 @@ class TestHybridKey:
         with pytest.raises(ValueError):
             _ = pub.seed
 
-    @pytest.mark.parametrize("param_set", PARAM_SETS)
+    @pytest.mark.parametrize("param_set", KEM_PARAM_SETS)
     def test_export_import(self, param_set):
         """The seed and the public key are all it takes to store and restore the keys"""
 
@@ -130,7 +157,7 @@ class TestHybridKey:
         assert restored._decaps(ct) == ss
         assert key._decaps(ct) == ss
 
-    @pytest.mark.parametrize("param_set", PARAM_SETS)
+    @pytest.mark.parametrize("param_set", KEM_PARAM_SETS)
     def test_construct_errors(self, param_set):
         _, elem_len, _ = CONFIGS[param_set]
         key = Hybrid.generate(param_set=param_set)
@@ -178,7 +205,7 @@ class TestHybridKey:
         assert repr(key) == "HybridKey(param_set=ParamSet.MLKEM768_X25519, private=True)"
         assert repr(key.public_key()) == "HybridKey(param_set=ParamSet.MLKEM768_X25519, private=False)"
 
-    @pytest.mark.parametrize("param_set", PARAM_SETS)
+    @pytest.mark.parametrize("param_set", KEM_PARAM_SETS)
     def test_encaps_decaps(self, param_set):
         _, ct_len = SIZES[param_set]
         _, _, rnd_len = CONFIGS[param_set]
@@ -208,7 +235,7 @@ class TestHybridKey:
         mixed = ct[:-elem_len] + ct3[-elem_len:]
         assert key._decaps(mixed) not in (ss, ss3)
 
-    @pytest.mark.parametrize("param_set", PARAM_SETS)
+    @pytest.mark.parametrize("param_set", KEM_PARAM_SETS)
     def test_encaps_decaps_errors(self, param_set):
         _, elem_len, rnd_len = CONFIGS[param_set]
         key = Hybrid.generate(param_set=param_set)
@@ -339,3 +366,298 @@ class TestCFRGVectors:
         assert ct == unhexlify(test["ciphertext"])
         assert shared_secret == unhexlify(test["shared_secret"])
         assert key._decaps(ct) == shared_secret
+
+
+# The composite signatures (RFC 10073):
+# ML-DSA parameter set, traditional algorithm, and length of the traditional public key
+# (0 for RSA, whose RSAPublicKey has a variable length)
+SIG_CONFIGS = {
+    ParamSet.MLDSA44_RSA2048_PSS_SHA256: (MLDSA.ML_DSA_44, "RSA", 0),
+    ParamSet.MLDSA44_RSA2048_PKCS15_SHA256: (MLDSA.ML_DSA_44, "RSA", 0),
+    ParamSet.MLDSA44_ED25519_SHA512: (MLDSA.ML_DSA_44, "Ed25519", 32),
+    ParamSet.MLDSA44_ECDSA_P256_SHA256: (MLDSA.ML_DSA_44, "NIST P-256", 65),
+    ParamSet.MLDSA65_RSA3072_PSS_SHA512: (MLDSA.ML_DSA_65, "RSA", 0),
+    ParamSet.MLDSA65_RSA3072_PKCS15_SHA512: (MLDSA.ML_DSA_65, "RSA", 0),
+    ParamSet.MLDSA65_RSA4096_PSS_SHA512: (MLDSA.ML_DSA_65, "RSA", 0),
+    ParamSet.MLDSA65_RSA4096_PKCS15_SHA512: (MLDSA.ML_DSA_65, "RSA", 0),
+    ParamSet.MLDSA65_ECDSA_P256_SHA512: (MLDSA.ML_DSA_65, "NIST P-256", 65),
+    ParamSet.MLDSA65_ECDSA_P384_SHA512: (MLDSA.ML_DSA_65, "NIST P-384", 97),
+    ParamSet.MLDSA65_ED25519_SHA512: (MLDSA.ML_DSA_65, "Ed25519", 32),
+    ParamSet.MLDSA87_ECDSA_P384_SHA512: (MLDSA.ML_DSA_87, "NIST P-384", 97),
+    ParamSet.MLDSA87_ED448_SHAKE256: (MLDSA.ML_DSA_87, "Ed448", 57),
+    ParamSet.MLDSA87_RSA3072_PSS_SHA512: (MLDSA.ML_DSA_87, "RSA", 0),
+    ParamSet.MLDSA87_RSA4096_PSS_SHA512: (MLDSA.ML_DSA_87, "RSA", 0),
+    ParamSet.MLDSA87_ECDSA_P521_SHA512: (MLDSA.ML_DSA_87, "NIST P-521", 133),
+}
+
+# Generating RSA-3072 and RSA-4096 keys takes a while
+_SLOW_SIG_PARAM_SETS = [ps for ps in SIG_PARAM_SETS if "RSA3072" in ps.value or "RSA4096" in ps.value]
+FAST_SIG_PARAM_SETS = [ps for ps in SIG_PARAM_SETS if ps not in _SLOW_SIG_PARAM_SETS]
+ALL_SIG_PARAM_SETS = FAST_SIG_PARAM_SETS + mark_slow(_SLOW_SIG_PARAM_SETS)
+
+_sig_keys: dict[ParamSet, HybridKey] = {}
+
+
+def sig_key(param_set):
+    """A private composite key for the parameter set (generated once)"""
+
+    if param_set not in _sig_keys:
+        _sig_keys[param_set] = Hybrid.generate(param_set=param_set)
+    return _sig_keys[param_set]
+
+
+class TestCompositeKey:
+    def test_sig_configs(self):
+        assert set(SIG_CONFIGS) == set(SIG_PARAM_SETS)
+
+    @pytest.mark.parametrize("param_set", ALL_SIG_PARAM_SETS)
+    def test_generate(self, param_set):
+        mldsa_ps, trad, trad_pk_len = SIG_CONFIGS[param_set]
+        key = sig_key(param_set)
+        pk_len_pq = MLDSA._sizes[mldsa_ps].pk_len
+
+        assert isinstance(key, HybridKey)
+        assert key.param_set == param_set
+        assert key.has_private()
+        assert type(key.sk) is bytes and type(key.pk) is bytes
+
+        # The ML-DSA key comes from the first 32 bytes of sk
+        pq = MLDSA.construct(param_set=mldsa_ps, seed=key.sk[:32])
+        assert key.pk[:pk_len_pq] == pq.pk
+
+        # The traditional key
+        sk_t, pk_t = key.sk[32:], key.pk[pk_len_pq:]
+        if trad == "RSA":
+            rsa_key = RSA.import_key(sk_t)
+            assert rsa_key.n.bit_length() == int(param_set.value.split("-")[1][3:])
+            assert rsa_key.e == 65537
+            assert pk_t == DerSequence([rsa_key.n, rsa_key.e]).encode()
+        elif trad.startswith("Ed"):
+            assert len(sk_t) == trad_pk_len
+            ecc_key = ECC.construct(curve=trad, seed=sk_t)
+            assert pk_t == ecc_key.public_key().export_key(format="raw")
+        else:
+            ecc_key = ECC.import_key(sk_t)
+            assert ecc_key.curve == trad
+            assert len(pk_t) == trad_pk_len
+            assert pk_t == ecc_key.public_key().export_key(format="raw", compress=False)
+
+        key2 = Hybrid.generate(param_set=param_set) if trad != "RSA" else None
+        if key2 is not None:
+            assert key2.sk[:32] != key.sk[:32]
+            assert key2.sk[32:] != key.sk[32:]
+
+    def test_generate_randfunc(self):
+        calls = []
+
+        def randfunc(n):
+            calls.append(bytes([len(calls) + 1]) * n)
+            return calls[-1]
+
+        param_set = ParamSet.MLDSA44_ED25519_SHA512
+        key = Hybrid.generate(param_set=param_set, randfunc=randfunc)
+        assert calls == [b"\x01" * 32, b"\x02" * 32]
+        assert key.sk == b"\x01" * 32 + b"\x02" * 32
+
+        with pytest.raises(ValueError):
+            Hybrid.generate(param_set=param_set, randfunc=lambda n: bytes(n - 1))
+
+    @pytest.mark.parametrize("param_set", ALL_SIG_PARAM_SETS)
+    def test_construct(self, param_set):
+        key = sig_key(param_set)
+
+        key2 = Hybrid.construct(param_set=param_set, sk=key.sk)
+        assert key2 == key
+        assert key2.sk == key.sk
+        assert key2.pk == key.pk
+        assert Hybrid.construct(param_set=param_set, sk=bytearray(key.sk)) == key
+        assert Hybrid.construct(param_set=param_set, sk=key.sk, pk=key.pk) == key
+
+        pub = Hybrid.construct(param_set=param_set, pk=key.pk)
+        assert pub == key.public_key()
+        assert not pub.has_private()
+        assert pub != key
+        assert Hybrid.construct(param_set=param_set, pk=memoryview(key.pk)) == pub
+        with pytest.raises(ValueError):
+            _ = pub.sk
+
+        # A composite key has no seed
+        for k in (key, pub):
+            with pytest.raises(ValueError):
+                _ = k.seed
+
+    @pytest.mark.parametrize("param_set", FAST_SIG_PARAM_SETS)
+    def test_construct_errors(self, param_set):
+        mldsa_ps, trad, _ = SIG_CONFIGS[param_set]
+        pk_len_pq = MLDSA._sizes[mldsa_ps].pk_len
+        key = sig_key(param_set)
+        if trad == "RSA":
+            # The key of the other RSA-2048 parameter set fits this one too (no new RSA key)
+            (partner,) = [ps for ps in FAST_SIG_PARAM_SETS if "RSA" in ps.value and ps != param_set]
+            other = Hybrid.construct(param_set=param_set, sk=sig_key(partner).sk)
+        else:
+            other = Hybrid.generate(param_set=param_set)
+
+        with pytest.raises(ValueError):
+            Hybrid.construct(param_set=param_set)
+        # The seed is only for the KEMs
+        with pytest.raises(ValueError):
+            Hybrid.construct(param_set=param_set, seed=key.sk[:32])
+        with pytest.raises(ValueError):
+            Hybrid.construct(param_set=param_set, seed=key.sk[:32], pk=key.pk)
+
+        for bad_sk in (key.sk[:32], key.sk[:-1], key.sk + b"\x00"):
+            with pytest.raises(ValueError):
+                Hybrid.construct(param_set=param_set, sk=bad_sk)
+        for bad_pk in (key.pk[:pk_len_pq], key.pk[:-1], key.pk + b"\x00"):
+            with pytest.raises(ValueError):
+                Hybrid.construct(param_set=param_set, pk=bad_pk)
+        with pytest.raises(ValueError):
+            Hybrid.construct(param_set=param_set, sk=key.sk, pk=other.pk)
+        # Each half of the key must match
+        with pytest.raises(ValueError):
+            Hybrid.construct(param_set=param_set, sk=key.sk, pk=key.pk[:pk_len_pq] + other.pk[pk_len_pq:])
+        with pytest.raises(ValueError):
+            Hybrid.construct(param_set=param_set, sk=key.sk, pk=other.pk[:pk_len_pq] + key.pk[pk_len_pq:])
+
+        # The keys of the other parameter sets with the same ML-DSA
+        for ps in FAST_SIG_PARAM_SETS:
+            if ps != param_set and SIG_CONFIGS[ps][0] == mldsa_ps and SIG_CONFIGS[ps][1] != trad:
+                with pytest.raises(ValueError):
+                    Hybrid.construct(param_set=ps, sk=key.sk)
+                with pytest.raises(ValueError):
+                    Hybrid.construct(param_set=ps, pk=key.pk)
+
+    @pytest.mark.parametrize(
+        "param_set",
+        [
+            ParamSet.MLDSA44_ECDSA_P256_SHA256,
+            ParamSet.MLDSA65_ECDSA_P384_SHA512,
+            ParamSet.MLDSA87_ECDSA_P521_SHA512,
+        ],
+    )
+    def test_ecdsa_encodings(self, param_set):
+        """Only the encodings of RFC 10073 are accepted for the ECDSA key"""
+
+        mldsa_ps, curve, _ = SIG_CONFIGS[param_set]
+        pk_len_pq = MLDSA._sizes[mldsa_ps].pk_len
+        key = sig_key(param_set)
+        seed, pk_pq = key.sk[:32], key.pk[:pk_len_pq]
+        ecc_key = ECC.import_key(key.sk[32:])
+
+        # ECPrivateKey with the public key, or without the curve
+        for der in (
+            ecc_key.export_key(format="DER", use_pkcs8=False),
+            ecc_key._export_rfc5915_private_der(include_ec_params=False),
+            ecc_key.export_key(format="DER"),  # PKCS#8
+        ):
+            with pytest.raises(ValueError):
+                Hybrid.construct(param_set=param_set, sk=seed + der)
+
+        # A compressed point
+        compressed = ecc_key.public_key().export_key(format="raw", compress=True)
+        with pytest.raises(ValueError):
+            Hybrid.construct(param_set=param_set, pk=pk_pq + compressed)
+
+        # A point that is not on the curve
+        bad = bytearray(key.pk[pk_len_pq:])
+        bad[-1] ^= 1
+        with pytest.raises(ValueError):
+            Hybrid.construct(param_set=param_set, pk=pk_pq + bytes(bad))
+
+        # A key on another curve
+        for other_curve in ("NIST P-256", "NIST P-384"):
+            if other_curve != curve:
+                other_ecc = ECC.generate(curve=other_curve)
+                other_sk = Hybrid._export_trad_private(Hybrid._sig_configs[param_set], other_ecc)
+                with pytest.raises(ValueError):
+                    Hybrid.construct(param_set=param_set, sk=seed + other_sk)
+                with pytest.raises(ValueError):
+                    Hybrid.construct(
+                        param_set=param_set, pk=pk_pq + other_ecc.public_key().export_key(format="raw")
+                    )
+
+    def test_rsa_encodings(self):
+        """Only the encodings of RFC 10073 are accepted for the RSA key"""
+
+        param_set = ParamSet.MLDSA44_RSA2048_PKCS15_SHA256
+        key = sig_key(param_set)
+        seed, pk_pq = key.sk[:32], key.pk[:1312]
+        rsa_key = RSA.import_key(key.sk[32:])
+
+        # PKCS#8 instead of PKCS#1, and SubjectPublicKeyInfo instead of RSAPublicKey
+        with pytest.raises(ValueError):
+            Hybrid.construct(param_set=param_set, sk=seed + rsa_key.export_key(format="DER", pkcs=8))
+        with pytest.raises(ValueError):
+            Hybrid.construct(param_set=param_set, pk=pk_pq + rsa_key.public_key().export_key(format="DER"))
+
+        # A BER encoding that is not DER (a needlessly long form for the length)
+        pk_t = key.pk[1312:]
+        assert pk_t[:2] == b"\x30\x82"
+        long_form = b"\x30\x83\x00" + pk_t[2:]
+        with pytest.raises(ValueError):
+            Hybrid.construct(param_set=param_set, pk=pk_pq + long_form)
+
+        # The wrong size of the modulus
+        small = RSA.generate(1024)
+        small_sk = Hybrid._export_trad_private(Hybrid._sig_configs[param_set], small)
+        with pytest.raises(ValueError):
+            Hybrid.construct(param_set=param_set, sk=seed + small_sk)
+        with pytest.raises(ValueError):
+            Hybrid.construct(param_set=param_set, pk=pk_pq + DerSequence([small.n, small.e]).encode())
+
+    def test_eddsa_encodings(self):
+        key = sig_key(ParamSet.MLDSA44_ED25519_SHA512)
+        seed, pk_pq = key.sk[:32], key.pk[:1312]
+        ed448 = ECC.generate(curve="Ed448")
+        with pytest.raises(ValueError):
+            Hybrid.construct(param_set=ParamSet.MLDSA44_ED25519_SHA512, sk=seed + ed448.seed)
+        with pytest.raises(ValueError):
+            Hybrid.construct(
+                param_set=ParamSet.MLDSA44_ED25519_SHA512,
+                pk=pk_pq + ed448.public_key().export_key(format="raw"),
+            )
+
+    def test_kem_vs_signature(self):
+        """The attributes and the operations of the two families of keys"""
+
+        kem_key = Hybrid.generate(param_set=ParamSet.MLKEM768_X25519)
+        sig = sig_key(ParamSet.MLDSA44_ED25519_SHA512)
+
+        with pytest.raises(ValueError):
+            _ = kem_key.sk
+        with pytest.raises(ValueError):
+            _ = sig.seed
+        with pytest.raises(ValueError):
+            Hybrid.construct(param_set=ParamSet.MLKEM768_X25519, sk=kem_key.seed)
+        with pytest.raises(ValueError):
+            kem_key.export_key()
+        with pytest.raises(ValueError):
+            kem_key.public_key().export_key(format="PEM")
+
+        with pytest.raises(TypeError):
+            sig._encaps()
+        with pytest.raises(TypeError):
+            sig._decaps(bytes(1120))
+
+        # HPKE only accepts the KEMs
+        with pytest.raises(ValueError):
+            HPKE.new(receiver_key=sig.public_key(), aead_id=HPKE.AEAD.AES128_GCM)
+
+    @pytest.mark.parametrize("protocol", range(pickle.HIGHEST_PROTOCOL + 1))
+    def test_pickle(self, protocol):
+        key = sig_key(ParamSet.MLDSA44_ECDSA_P256_SHA256)
+        with pytest.raises(pickle.PicklingError):
+            pickle.dumps(key, protocol)
+
+        pub_key = key.public_key()
+        pub_key2 = pickle.loads(pickle.dumps(pub_key, protocol))
+        assert pub_key2 == pub_key
+        assert not pub_key2.has_private()
+
+    def test_eq_repr(self):
+        key = sig_key(ParamSet.MLDSA87_ED448_SHAKE256)
+        assert key == Hybrid.construct(param_set=ParamSet.MLDSA87_ED448_SHAKE256, sk=key.sk)
+        assert key != key.public_key()
+        assert key != Hybrid.generate(param_set=ParamSet.MLDSA87_ED448_SHAKE256)
+        assert repr(key) == "HybridKey(param_set=ParamSet.MLDSA87_ED448_SHAKE256, private=True)"

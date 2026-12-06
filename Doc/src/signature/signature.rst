@@ -48,6 +48,7 @@ Available mechanisms
     eddsa
     mldsa
     slhdsa
+    composite
 
 * :doc:`dsa`
 
@@ -60,3 +61,5 @@ Available mechanisms
 * :doc:`mldsa`
 
 * :doc:`slhdsa`
+
+* :doc:`composite`
