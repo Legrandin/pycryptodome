@@ -395,10 +395,10 @@ class DerInteger(DerObject):
         if strict:
             if len(self.payload) == 0:
                 raise ValueError("Invalid encoding for DER INTEGER: empty payload")
-            if len(self.payload) >= 2 and struct.unpack(">H", self.payload[:2])[0] < 0x80:
+            if len(self.payload) >= 2 and struct.unpack(">H", self.payload[:2])[0] < 0x0080:
                 raise ValueError("Invalid encoding for DER INTEGER: leading zero")
             # A negative number must not have a redundant leading 0xFF either
-            if len(self.payload) >= 2 and self.payload[0] == 0xFF and self.payload[1] >= 0x80:
+            if len(self.payload) >= 2 and struct.unpack(">H", self.payload[:2])[0] >= 0xFF80:
                 raise ValueError("Invalid encoding for DER INTEGER: leading 0xFF")
 
         # Derive self.value from self.payload (two's complement),

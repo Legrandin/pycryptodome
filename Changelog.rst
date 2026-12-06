@@ -11,6 +11,8 @@ Resolved issues
 * GH#984: ``DerObjectId.encode()`` raises ``ValueError`` for an OID with a negative component
   (instead of looping forever, or encoding a different OID). Thanks to amirulian.
   It also rejects components that are not plain ASCII digits, such as ``+3``, ``2_0``, spaces.
+* GH#988: ``DerInteger.decode()`` with ``strict=True`` rejects a negative number with a redundant
+  leading ``0xFF``. Thanks to mokshupadhyay.
 
 4.7.0 (30 November 2026)
 +++++++++++++++++++++++++
