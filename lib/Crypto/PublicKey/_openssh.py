@@ -39,6 +39,35 @@ def read_string(data: bytes) -> tuple[str, bytes]:
     return s.decode("latin-1"), d
 
 
+def decode_public_key_base64(encoded: bytes) -> bytes:
+    """Decode the base64 blob of an OpenSSH public key line.
+
+    Only the canonical encoding is accepted (the one OpenSSH writes):
+    no characters outside of the alphabet, correct padding,
+    and no non-zero bits in the last character before the padding.
+    """
+
+    try:
+        blob = binascii.a2b_base64(encoded)
+    except binascii.Error:
+        raise ValueError("Invalid base64 in the OpenSSH public key") from None
+    if binascii.b2a_base64(blob, newline=False) != encoded:
+        raise ValueError("Invalid base64 in the OpenSSH public key")
+    return blob
+
+
+def public_key_mpint(field: bytes) -> int:
+    """The value of an mpint field (RFC 4251, Section 5) of an OpenSSH public key.
+
+    Negative values are rejected, as OpenSSH does.
+    Leading zero bytes are accepted, as OpenSSH does.
+    """
+
+    if field and field[0] & 0x80:
+        raise ValueError("Negative integer in the OpenSSH public key")
+    return int.from_bytes(field, "big")
+
+
 def read_public_key_fields(blob: bytes, key_type: bytes, nr_fields: int) -> list[bytes]:
     """The ``nr_fields`` fields that follow the key type in the blob of an
     OpenSSH public key (RFC 4253, Section 6.6).

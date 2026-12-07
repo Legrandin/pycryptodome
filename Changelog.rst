@@ -29,6 +29,10 @@ Resolved issues
   Thanks to 0xrichardlu.
 * GH#991: ``Integer.from_bytes()`` could read past the end of a ``bytearray``
   that another thread shrinks during the call. Thanks to zul5050.
+* GH#993: ``import_key()`` of RSA, DSA and ECC rejects malformed OpenSSH public keys:
+  truncated fields, data after the last field, a key type in the data that differs from
+  the one of the line (RSA did not check it), negative integers (RSA and DSA),
+  and base64 that is not in its canonical form. Thanks to zul5050.
 
 4.7.0 (30 November 2026)
 +++++++++++++++++++++++++

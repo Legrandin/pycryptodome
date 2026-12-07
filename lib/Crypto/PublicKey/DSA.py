@@ -765,11 +765,11 @@ def import_key(
 
     if extern_key.startswith(b"ssh-dss "):
         # This is probably a public OpenSSH key
-        from ._openssh import read_public_key_fields
+        from ._openssh import decode_public_key_base64, public_key_mpint, read_public_key_fields
 
-        keystring = binascii.a2b_base64(extern_key.split(b" ")[1])
+        keystring = decode_public_key_base64(extern_key.split(b" ")[1].rstrip(b"\r\n"))
         fields = read_public_key_fields(keystring, b"ssh-dss", 4)
-        p, q, g, y = (Integer.from_bytes(x) for x in fields)
+        p, q, g, y = (public_key_mpint(x) for x in fields)
         return construct((y, g, p, q))
 
     if len(extern_key) > 0 and extern_key[0] == 0x30:

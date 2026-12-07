@@ -1084,10 +1084,10 @@ def _import_openssh_public(encoded):
     if len(parts) < 2 or b"\r" in line or b"\n" in line:
         raise ValueError("Not an openssh public key")
 
-    from ._openssh import read_public_key_fields
+    from ._openssh import decode_public_key_base64, read_public_key_fields
 
     try:
-        keystring = binascii.a2b_base64(parts[1])
+        keystring = decode_public_key_base64(parts[1])
 
         # NIST P curves
         if parts[0].startswith(b"ecdsa-sha2-"):

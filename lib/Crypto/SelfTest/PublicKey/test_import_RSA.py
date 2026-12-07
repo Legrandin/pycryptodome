@@ -314,6 +314,31 @@ Lr7UkvEtFrRhDDKMtuIIq19FrL4pUIMymPMSLBn3hJLe30Dw48GQM4UCAwEAAQ==
         with pytest.raises(ValueError, match="Wrong key type in the OpenSSH public key"):
             RSA.import_key(b"ssh-rsa " + base64.b64encode(blob))
 
+    def test_import_openssh_public_negative_mpint(self):
+        """OpenSSH rejects negative integers, but it accepts leading zeros"""
+
+        n_bytes = self.n.to_bytes((self.n.bit_length() + 7) // 8, "big")
+        e_bytes = self.e.to_bytes((self.e.bit_length() + 7) // 8, "big")
+        assert n_bytes[0] & 0x80
+
+        blob = _ssh_string(b"ssh-rsa") + _ssh_string(e_bytes) + _ssh_string(n_bytes)
+        with pytest.raises(ValueError, match="Negative integer in the OpenSSH public key"):
+            RSA.import_key(b"ssh-rsa " + base64.b64encode(blob))
+
+        blob = _ssh_string(b"ssh-rsa") + _ssh_string(b"\x00" + e_bytes) + _ssh_string(b"\x00" + n_bytes)
+        assert RSA.import_key(b"ssh-rsa " + base64.b64encode(blob)).n == self.n
+
+    def test_import_openssh_public_base64(self):
+        """Only the canonical base64 (as written by OpenSSH)"""
+
+        b64 = self.rsaPublicKeyOpenSSH.split(b" ")[1]
+        for line in (b"ssh-rsa " + b64, b"ssh-rsa " + b64 + b"\n", b"ssh-rsa " + b64 + b"\r\n"):
+            assert RSA.import_key(line).n == self.n
+
+        for bad in (b64[:8] + b"!" + b64[8:], b64[:8] + b"\n" + b64[8:], b64 + b"=", b64 + b"===="):
+            with pytest.raises(ValueError, match="Invalid base64 in the OpenSSH public key"):
+                RSA.import_key(b"ssh-rsa " + bad + b" comment")
+
     def testImportKey8(self):
         """Verify import of encrypted PrivateKeyInfo DER SEQUENCE"""
         for t in self.rsaKeyEncryptedPEM:

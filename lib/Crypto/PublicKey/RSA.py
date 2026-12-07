@@ -1044,12 +1044,10 @@ def import_key(
 
     if extern_key.startswith(b"ssh-rsa "):
         # This is probably an OpenSSH key
-        from ._openssh import read_public_key_fields
+        from ._openssh import decode_public_key_base64, public_key_mpint, read_public_key_fields
 
-        keystring = binascii.a2b_base64(extern_key.split(b" ")[1])
-        e_bytes, n_bytes = read_public_key_fields(keystring, b"ssh-rsa", 2)
-        e = Integer.from_bytes(e_bytes)
-        n = Integer.from_bytes(n_bytes)
+        keystring = decode_public_key_base64(extern_key.split(b" ")[1].rstrip(b"\r\n"))
+        e, n = (public_key_mpint(x) for x in read_public_key_fields(keystring, b"ssh-rsa", 2))
         return construct([n, e])
 
     if len(extern_key) > 0 and extern_key[0] == 0x30:

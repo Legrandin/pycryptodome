@@ -2570,6 +2570,30 @@ class TestImportOpenSSHCurve:
         with pytest.raises(ValueError, match="Wrong key type in the OpenSSH public key"):
             ECC.import_key(b"ecdsa-sha2-nistp256 " + base64.b64encode(blob))
 
+    def test_public_base64(self):
+        """Only the canonical base64 (as written by OpenSSH)"""
+
+        point = ECC.generate(curve="P-256").public_key().export_key(format="SEC1")
+        b64 = _openssh_public(b"ecdsa-sha2-nistp256", b"nistp256", point).split(b" ")[1]
+        assert b64.endswith(b"=") and not b64.endswith(b"==")
+        ECC.import_key(b"ecdsa-sha2-nistp256 " + b64)
+
+        alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+        last = alphabet.index(b64[-2:-1])
+        nonzero_bits = b64[:-2] + alphabet[last | 1 : (last | 1) + 1] + b"="
+
+        bad_ed25519 = ECC.generate(curve="Ed25519").public_key().export_key(format="OpenSSH").encode()
+        bad_ed25519 = bad_ed25519[:20] + b"!" + bad_ed25519[20:]
+        for line in (
+            b"ecdsa-sha2-nistp256 " + b64[:8] + b"!" + b64[8:],
+            b"ecdsa-sha2-nistp256 " + b64.rstrip(b"="),
+            b"ecdsa-sha2-nistp256 " + b64 + b"=",
+            b"ecdsa-sha2-nistp256 " + nonzero_bits,
+            bad_ed25519,
+        ):
+            with pytest.raises(ValueError, match="Invalid base64 in the OpenSSH public key"):
+                ECC.import_key(line)
+
 
 class TestImport_Ed25519:
     def setup_method(self):
