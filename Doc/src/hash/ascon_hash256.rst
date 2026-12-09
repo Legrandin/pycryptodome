@@ -4,10 +4,11 @@ Ascon-Hash256
 Ascon-Hash256 is a cryptographic hash of the Ascon family, specified in
 `NIST SP 800-232`_ together with :doc:`../cipher/ascon`, and designed for
 constrained devices. It produces a 32-byte digest, and offers 128 bits of security
-against collisions, preimages and second preimages.
+against collisions, preimages and second preimages (note that SHA-256 offers
+256 bits of security against preimages and second preimages).
 
-On desktop and server CPUs, it is much slower than SHA-256 and SHA3-256:
-use it to talk to devices that use it.
+Ascon-Hash256 is slower than SHA-256, especially on desktop and server CPUs.
+Its advantages are size and simplicity, not speed.
 
     >>> from Crypto.Hash import AsconHash256
     >>>
