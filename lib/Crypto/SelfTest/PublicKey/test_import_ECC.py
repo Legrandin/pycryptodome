@@ -2451,10 +2451,11 @@ def _openssh_public(key_type, curve_name, point):
     return key_type + b" " + base64.b64encode(blob)
 
 
-def _openssh_private(key_type, curve_name, key):
+def _openssh_private(key_type, curve_name, key, point=None):
     """An unencrypted OpenSSH private key, in the format of OpenSSH 6.5"""
 
-    point = key.public_key().export_key(format="SEC1")
+    if point is None:
+        point = key.public_key().export_key(format="SEC1")
     d = int(key.d).to_bytes(key.pointQ.size_in_bytes(), "big")
     public = _ssh_string(key_type) + _ssh_string(curve_name) + _ssh_string(point)
     body = struct.pack(">II", 1, 1) + public + _ssh_string(d) + _ssh_string(b"comment")
@@ -2494,6 +2495,12 @@ class TestImportOpenSSHCurve:
         key = ECC.generate(curve="P-256")
         encoded = _openssh_private(b"ecdsa-sha2-nistp999", b"nistp999", key)
         with pytest.raises(ECC.UnsupportedEccFeature, match="nistp999"):
+            ECC.import_key(encoded)
+
+    def test_private_empty_point(self):
+        key = ECC.generate(curve="P-256")
+        encoded = _openssh_private(b"ecdsa-sha2-nistp256", b"nistp256", key, point=b"")
+        with pytest.raises(ValueError, match="Only uncompressed OpenSSH EC keys"):
             ECC.import_key(encoded)
 
     @pytest.mark.parametrize("comment", [b"", b" workstation key"])

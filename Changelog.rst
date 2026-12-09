@@ -36,6 +36,8 @@ Resolved issues
 * GH#996: Some ECC self-tests did not check what they were meant to:
   ``0*G`` and ``n*G`` on Curve25519 and Curve448, the import of SEC1 points
   on the NIST curves, and the import of OpenSSH Ed25519 private keys. Thanks to suimins.
+* ``ECC.import_key()`` raises ``ValueError`` (instead of ``IndexError``) for an OpenSSH
+  private ECDSA key with an empty public point.
 
 4.7.0 (30 November 2026)
 +++++++++++++++++++++++++
