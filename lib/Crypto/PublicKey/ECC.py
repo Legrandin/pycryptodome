@@ -1141,7 +1141,7 @@ def _import_openssh_private_ecc(data, password, max_iteration_count=None):
 
         public_key, decrypted = read_bytes(decrypted)
 
-        if public_key[0] != 4:
+        if public_key[:1] != b"\x04":
             raise ValueError("Only uncompressed OpenSSH EC keys are supported")
         if len(public_key) != 2 * modulus_bytes + 1:
             raise ValueError("Incorrect public key length")
