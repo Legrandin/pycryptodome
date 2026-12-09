@@ -554,9 +554,10 @@ class TestImport_P256:
         assert self.ref_private == key
 
     def test_import_private_pem_with_ecparams(self):
-        key_file = load_file("ecc_p256_private_ecparams.pem")
-        ECC.import_key(key_file)
-        # We just check if the import succeeds
+        # A key generated separately (gen_ecc_p256.sh), after an EC PARAMETERS block
+        key = ECC.import_key(load_file("ecc_p256_private_ecparams.pem"))
+        assert key.has_private()
+        assert key.curve == "NIST P-256"
 
     def test_import_private_pem_encrypted(self):
         for algo in "des3", "aes128", "aes192", "aes256", "aes256_gcm":
