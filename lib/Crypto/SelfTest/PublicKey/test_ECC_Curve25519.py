@@ -84,10 +84,10 @@ class TestEccPoint_Curve25519:
         base = EccXPoint(9, "curve25519")
 
         pointH = 0 * base
-        assert pointH.point_at_infinity()
+        assert pointH.is_point_at_infinity()
 
         pointH = 0x1000000000000000000000000000000014DEF9DEA2F79CD65812631A5CF5D3ED * base
-        assert pointH.point_at_infinity()
+        assert pointH.is_point_at_infinity()
 
         pointH = base * 1
         assert pointH.x == 9
