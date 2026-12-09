@@ -252,14 +252,12 @@ class TestImport_P192:
 
     def test_import_sec1_uncompressed(self):
         key_file = load_file("ecc_p192_public.der")
-        extract_bitstring_from_spki(key_file)
-        key = ECC.import_key(key_file, curve_name="P192")
+        key = ECC.import_key(extract_bitstring_from_spki(key_file), curve_name="P-192")
         assert self.ref_public == key
 
     def test_import_sec1_compressed(self):
         key_file = load_file("ecc_p192_public_compressed.der")
-        extract_bitstring_from_spki(key_file)
-        key = ECC.import_key(key_file, curve_name="P192")
+        key = ECC.import_key(extract_bitstring_from_spki(key_file), curve_name="P-192")
         assert self.ref_public == key
 
     def test_import_rfc5915_der(self):
@@ -360,14 +358,12 @@ class TestImport_P224:
 
     def test_import_sec1_uncompressed(self):
         key_file = load_file("ecc_p224_public.der")
-        extract_bitstring_from_spki(key_file)
-        key = ECC.import_key(key_file, curve_name="P224")
+        key = ECC.import_key(extract_bitstring_from_spki(key_file), curve_name="P-224")
         assert self.ref_public == key
 
     def test_import_sec1_compressed(self):
         key_file = load_file("ecc_p224_public_compressed.der")
-        extract_bitstring_from_spki(key_file)
-        key = ECC.import_key(key_file, curve_name="P224")
+        key = ECC.import_key(extract_bitstring_from_spki(key_file), curve_name="P-224")
         assert self.ref_public == key
 
     def test_import_rfc5915_der(self):
@@ -477,14 +473,12 @@ class TestImport_P256:
 
     def test_import_sec1_uncompressed(self):
         key_file = load_file("ecc_p256_public.der")
-        extract_bitstring_from_spki(key_file)
-        key = ECC.import_key(key_file, curve_name="P256")
+        key = ECC.import_key(extract_bitstring_from_spki(key_file), curve_name="P-256")
         assert self.ref_public == key
 
     def test_import_sec1_compressed(self):
         key_file = load_file("ecc_p256_public_compressed.der")
-        extract_bitstring_from_spki(key_file)
-        key = ECC.import_key(key_file, curve_name="P256")
+        key = ECC.import_key(extract_bitstring_from_spki(key_file), curve_name="P-256")
         assert self.ref_public == key
 
     def test_import_rfc5915_der(self):
@@ -624,14 +618,12 @@ class TestImport_P384:
 
     def test_import_sec1_uncompressed(self):
         key_file = load_file("ecc_p384_public.der")
-        extract_bitstring_from_spki(key_file)
-        key = ECC.import_key(key_file, curve_name="P384")
+        key = ECC.import_key(extract_bitstring_from_spki(key_file), curve_name="P-384")
         assert self.ref_public == key
 
     def test_import_sec1_compressed(self):
         key_file = load_file("ecc_p384_public_compressed.der")
-        extract_bitstring_from_spki(key_file)
-        key = ECC.import_key(key_file, curve_name="P384")
+        key = ECC.import_key(extract_bitstring_from_spki(key_file), curve_name="P-384")
         assert self.ref_public == key
 
     def test_import_rfc5915_der(self):
@@ -766,14 +758,12 @@ class TestImport_P521:
 
     def test_import_sec1_uncompressed(self):
         key_file = load_file("ecc_p521_public.der")
-        extract_bitstring_from_spki(key_file)
-        key = ECC.import_key(key_file, curve_name="P521")
+        key = ECC.import_key(extract_bitstring_from_spki(key_file), curve_name="P-521")
         assert self.ref_public == key
 
     def test_import_sec1_compressed(self):
         key_file = load_file("ecc_p521_public_compressed.der")
-        extract_bitstring_from_spki(key_file)
-        key = ECC.import_key(key_file, curve_name="P521")
+        key = ECC.import_key(extract_bitstring_from_spki(key_file), curve_name="P-521")
         assert self.ref_public == key
 
     def test_import_rfc5915_der(self):
