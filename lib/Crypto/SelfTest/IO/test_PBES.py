@@ -349,6 +349,22 @@ class TestPBES2_InvalidParams:
         with pytest.raises(PbesError, match="Invalid scrypt parameters"):
             PBES2.decrypt(blob, self.passphrase, max_iteration_count=0, max_memory=max_memory)
 
+    # An OCTET STRING where the ASN.1 structure has an INTEGER
+    _NOT_AN_INTEGER = DerOctetString(b"\x04\x00").encode()
+
+    def test_pbkdf2_iteration_count_not_integer(self):
+        blob = self._make_pbkdf2_blob(self._NOT_AN_INTEGER)
+        with pytest.raises(PbesError, match="Invalid PBKDF2 iteration count"):
+            PBES2.decrypt(blob, self.passphrase)
+
+    @pytest.mark.parametrize("position", ["N", "r", "p"])
+    def test_scrypt_params_not_integer(self, position):
+        params = {"N": 1024, "r": 8, "p": 1}
+        params[position] = self._NOT_AN_INTEGER
+        blob = self._make_scrypt_blob(params["N"], r=params["r"], p=params["p"])
+        with pytest.raises(PbesError, match="Invalid scrypt parameters"):
+            PBES2.decrypt(blob, self.passphrase)
+
     def test_scrypt_cost_small_n(self):
         """scrypt also works in proportion to r*p only: with a small N,
         the cost counts N as 1024 (and it is N*r*p/8 otherwise)."""
@@ -360,6 +376,62 @@ class TestPBES2_InvalidParams:
         _check_scrypt_cost(2**20, 8, 1, 2**20)
         with pytest.raises(KdfIterationLimitError):
             _check_scrypt_cost(2**20, 8, 1, 2**20 - 1)
+
+
+class TestMissingMembers:
+    """A SEQUENCE with fewer members than the ASN.1 structure requires
+    is rejected with a ValueError (not an IndexError)."""
+
+    passphrase = b"Passphrase"
+
+    @staticmethod
+    def _pbes2_blob(protection):
+        ct = PBES2.encrypt(
+            b"Test data", TestMissingMembers.passphrase, protection, prot_params={"iteration_count": 16}
+        )
+        outer = DerSequence().decode(ct, nr_elements=2)
+        enc_algo = DerSequence().decode(outer[0])
+        pbes2_params = DerSequence().decode(enc_algo[1], nr_elements=2)
+        kdf_info = DerSequence().decode(pbes2_params[0], nr_elements=2)
+        return outer, enc_algo, pbes2_params, kdf_info
+
+    @staticmethod
+    def _encode(outer, enc_algo, pbes2_params, kdf_info):
+        pbes2_params[0] = kdf_info.encode()
+        enc_algo[1] = pbes2_params.encode()
+        outer[0] = enc_algo.encode()
+        return outer.encode()
+
+    @pytest.mark.parametrize(
+        "blob",
+        [
+            DerSequence([DerSequence([]), DerOctetString(b"\x00" * 16)]).encode(),
+            DerSequence([DerSequence([DerObjectId(_OID_PBE_WITH_SHA1_AND_DES_CBC)])]).encode(),
+            DerSequence(
+                [DerSequence([DerObjectId(_OID_PBE_WITH_SHA1_AND_DES_CBC)]), DerOctetString(b"\x00" * 16)]
+            ).encode(),
+        ],
+    )
+    @pytest.mark.parametrize("scheme", [PBES1, PBES2])
+    def test_algorithm_identifier(self, blob, scheme):
+        with pytest.raises(ValueError):
+            scheme.decrypt(blob, self.passphrase)
+
+    def test_pbkdf2_prf(self):
+        outer, enc_algo, pbes2_params, kdf_info = self._pbes2_blob("PBKDF2WithHMAC-SHA256AndAES128-CBC")
+        pbkdf2_params = DerSequence().decode(kdf_info[1])
+        assert len(pbkdf2_params) == 3
+        pbkdf2_params[2] = DerSequence([]).encode()
+        kdf_info[1] = pbkdf2_params.encode()
+        with pytest.raises(ValueError):
+            PBES2.decrypt(self._encode(outer, enc_algo, pbes2_params, kdf_info), self.passphrase)
+
+    def test_encryption_scheme(self):
+        outer, enc_algo, pbes2_params, kdf_info = self._pbes2_blob("PBKDF2WithHMAC-SHA1AndAES128-CBC")
+        enc_info = DerSequence().decode(pbes2_params[1])
+        pbes2_params[1] = DerSequence([enc_info[0]]).encode()
+        with pytest.raises(ValueError):
+            PBES2.decrypt(self._encode(outer, enc_algo, pbes2_params, kdf_info), self.passphrase)
 
 
 class TestHelpersInvalidIterations:
@@ -407,6 +479,21 @@ class TestPBES1_IterationLimit:
     def test_pbkdf1_invalid_iteration_count(self, count):
         with pytest.raises(PbesError, match="Invalid PBKDF1 iteration count"):
             PBES1.decrypt(self._make_pbes1_blob(count), b"passphrase")
+
+    def test_pbkdf1_iteration_count_not_integer(self):
+        blob = DerSequence(
+            [
+                DerSequence(
+                    [
+                        DerObjectId(_OID_PBE_WITH_SHA1_AND_DES_CBC),
+                        DerSequence([DerOctetString(b"\x00" * 8), DerOctetString(b"\x04\x00")]),
+                    ]
+                ),
+                DerOctetString(b"\x00" * 16),
+            ]
+        ).encode()
+        with pytest.raises(PbesError, match="Invalid PBKDF1 iteration count"):
+            PBES1.decrypt(blob, b"passphrase")
 
     def test_pbkdf1_default_limit(self):
         """PBES1.decrypt rejects a PBKDF1 iteration count above the default limit."""

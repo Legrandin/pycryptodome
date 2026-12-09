@@ -143,9 +143,10 @@ def _check_iteration_count(what: str, count: int, max_iteration_count: Optional[
 
 def _check_scrypt_params(N: int, r: int, p: int) -> None:
     """Raise :class:`PbesError` if the parameters are not valid for scrypt
-    (RFC 7914): N a power of 2 larger than 1, r and p positive."""
+    (RFC 7914): N a power of 2 larger than 1, r and p positive,
+    all of them INTEGERs."""
 
-    if N < 2 or (N & (N - 1)) or r < 1 or p < 1:
+    if not all(isinstance(x, int) for x in (N, r, p)) or N < 2 or (N & (N - 1)) or r < 1 or p < 1:
         raise PbesError("Invalid scrypt parameters")
 
 
@@ -266,8 +267,8 @@ class PBES1:
           The decrypted data, as a binary string.
         """
 
-        enc_private_key_info = DerSequence().decode(data)
-        encrypted_algorithm = DerSequence().decode(enc_private_key_info[0])
+        enc_private_key_info = DerSequence().decode(data, nr_elements=2)
+        encrypted_algorithm = DerSequence().decode(enc_private_key_info[0], nr_elements=2)
         encrypted_data = DerOctetString().decode(enc_private_key_info[1]).payload
 
         pbe_oid = DerObjectId().decode(encrypted_algorithm[0]).value
@@ -311,7 +312,7 @@ class PBES1:
         salt = DerOctetString().decode(pbe_params[0]).payload
         iterations = pbe_params[1]
 
-        if iterations < 1:
+        if not isinstance(iterations, int) or iterations < 1:
             raise PbesError("Invalid PBKDF1 iteration count")
         _check_iteration_count(_PBKDF1_COUNT, iterations, max_iteration_count, _DEFAULT_MAX_ITERATION_COUNT)
 
@@ -566,7 +567,7 @@ class PBES2:
         """
 
         enc_private_key_info = DerSequence().decode(data, nr_elements=2)
-        enc_algo = DerSequence().decode(enc_private_key_info[0])
+        enc_algo = DerSequence().decode(enc_private_key_info[0], nr_elements=2)
         encrypted_data = DerOctetString().decode(enc_private_key_info[1]).payload
 
         pbe_oid = DerObjectId().decode(enc_algo[0]).value
@@ -586,7 +587,7 @@ class PBES2:
             pbkdf2_params = DerSequence().decode(kdf_info[1], nr_elements=(2, 3, 4))
             salt = DerOctetString().decode(pbkdf2_params[0]).payload
             iteration_count = pbkdf2_params[1]
-            if iteration_count < 1:
+            if not isinstance(iteration_count, int) or iteration_count < 1:
                 raise PbesError("Invalid PBKDF2 iteration count")
 
             left = len(pbkdf2_params) - 2
@@ -605,7 +606,7 @@ class PBES2:
             # Default is HMAC-SHA1
             pbkdf2_prf_oid = _OID_HMAC_SHA1
             if left > 0:
-                pbkdf2_prf_algo_id = DerSequence().decode(pbkdf2_params[idx])
+                pbkdf2_prf_algo_id = DerSequence().decode(pbkdf2_params[idx], nr_elements=(1, 2))
                 pbkdf2_prf_oid = DerObjectId().decode(pbkdf2_prf_algo_id[0]).value
 
             try:
@@ -634,7 +635,7 @@ class PBES2:
             raise PbesError("Unsupported PBES2 KDF")
 
         # Cipher selection
-        enc_info = DerSequence().decode(pbes2_params[1])
+        enc_info = DerSequence().decode(pbes2_params[1], nr_elements=2)
         enc_oid = DerObjectId().decode(enc_info[0]).value
 
         aead = False

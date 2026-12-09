@@ -36,6 +36,9 @@ Resolved issues
 * GH#996: Some ECC self-tests did not check what they were meant to:
   ``0*G`` and ``n*G`` on Curve25519 and Curve448, the import of SEC1 points
   on the NIST curves, and the import of OpenSSH Ed25519 private keys. Thanks to suimins.
+* Importing an encrypted PKCS#8 key raises ``ValueError`` (instead of ``TypeError``)
+  when the iteration count of PBKDF1 or PBKDF2, or a parameter of scrypt, is not an INTEGER,
+  and (instead of ``IndexError``) when an AlgorithmIdentifier or the outer SEQUENCE has too few members.
 
 4.7.0 (30 November 2026)
 +++++++++++++++++++++++++
