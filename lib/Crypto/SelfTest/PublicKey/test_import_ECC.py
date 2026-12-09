@@ -2564,10 +2564,11 @@ class TestImportOpenSSHCurve:
     def test_public_base64(self):
         """Only the canonical base64 (as written by OpenSSH)"""
 
-        point = ECC.generate(curve="P-256").public_key().export_key(format="SEC1")
+        public_key = ECC.generate(curve="P-256").public_key()
+        point = public_key.export_key(format="SEC1")
         b64 = _openssh_public(b"ecdsa-sha2-nistp256", b"nistp256", point).split(b" ")[1]
         assert b64.endswith(b"=") and not b64.endswith(b"==")
-        ECC.import_key(b"ecdsa-sha2-nistp256 " + b64)
+        assert ECC.import_key(b"ecdsa-sha2-nistp256 " + b64) == public_key
 
         alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
         last = alphabet.index(b64[-2:-1])
