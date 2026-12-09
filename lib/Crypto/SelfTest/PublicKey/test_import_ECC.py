@@ -252,14 +252,12 @@ class TestImport_P192:
 
     def test_import_sec1_uncompressed(self):
         key_file = load_file("ecc_p192_public.der")
-        extract_bitstring_from_spki(key_file)
-        key = ECC.import_key(key_file, curve_name="P192")
+        key = ECC.import_key(extract_bitstring_from_spki(key_file), curve_name="P-192")
         assert self.ref_public == key
 
     def test_import_sec1_compressed(self):
         key_file = load_file("ecc_p192_public_compressed.der")
-        extract_bitstring_from_spki(key_file)
-        key = ECC.import_key(key_file, curve_name="P192")
+        key = ECC.import_key(extract_bitstring_from_spki(key_file), curve_name="P-192")
         assert self.ref_public == key
 
     def test_import_rfc5915_der(self):
@@ -360,14 +358,12 @@ class TestImport_P224:
 
     def test_import_sec1_uncompressed(self):
         key_file = load_file("ecc_p224_public.der")
-        extract_bitstring_from_spki(key_file)
-        key = ECC.import_key(key_file, curve_name="P224")
+        key = ECC.import_key(extract_bitstring_from_spki(key_file), curve_name="P-224")
         assert self.ref_public == key
 
     def test_import_sec1_compressed(self):
         key_file = load_file("ecc_p224_public_compressed.der")
-        extract_bitstring_from_spki(key_file)
-        key = ECC.import_key(key_file, curve_name="P224")
+        key = ECC.import_key(extract_bitstring_from_spki(key_file), curve_name="P-224")
         assert self.ref_public == key
 
     def test_import_rfc5915_der(self):
@@ -477,14 +473,12 @@ class TestImport_P256:
 
     def test_import_sec1_uncompressed(self):
         key_file = load_file("ecc_p256_public.der")
-        extract_bitstring_from_spki(key_file)
-        key = ECC.import_key(key_file, curve_name="P256")
+        key = ECC.import_key(extract_bitstring_from_spki(key_file), curve_name="P-256")
         assert self.ref_public == key
 
     def test_import_sec1_compressed(self):
         key_file = load_file("ecc_p256_public_compressed.der")
-        extract_bitstring_from_spki(key_file)
-        key = ECC.import_key(key_file, curve_name="P256")
+        key = ECC.import_key(extract_bitstring_from_spki(key_file), curve_name="P-256")
         assert self.ref_public == key
 
     def test_import_rfc5915_der(self):
@@ -560,9 +554,10 @@ class TestImport_P256:
         assert self.ref_private == key
 
     def test_import_private_pem_with_ecparams(self):
-        key_file = load_file("ecc_p256_private_ecparams.pem")
-        ECC.import_key(key_file)
-        # We just check if the import succeeds
+        # A key generated separately (gen_ecc_p256.sh), after an EC PARAMETERS block
+        key = ECC.import_key(load_file("ecc_p256_private_ecparams.pem"))
+        assert key.has_private()
+        assert key.curve == "NIST P-256"
 
     def test_import_private_pem_encrypted(self):
         for algo in "des3", "aes128", "aes192", "aes256", "aes256_gcm":
@@ -624,14 +619,12 @@ class TestImport_P384:
 
     def test_import_sec1_uncompressed(self):
         key_file = load_file("ecc_p384_public.der")
-        extract_bitstring_from_spki(key_file)
-        key = ECC.import_key(key_file, curve_name="P384")
+        key = ECC.import_key(extract_bitstring_from_spki(key_file), curve_name="P-384")
         assert self.ref_public == key
 
     def test_import_sec1_compressed(self):
         key_file = load_file("ecc_p384_public_compressed.der")
-        extract_bitstring_from_spki(key_file)
-        key = ECC.import_key(key_file, curve_name="P384")
+        key = ECC.import_key(extract_bitstring_from_spki(key_file), curve_name="P-384")
         assert self.ref_public == key
 
     def test_import_rfc5915_der(self):
@@ -766,14 +759,12 @@ class TestImport_P521:
 
     def test_import_sec1_uncompressed(self):
         key_file = load_file("ecc_p521_public.der")
-        extract_bitstring_from_spki(key_file)
-        key = ECC.import_key(key_file, curve_name="P521")
+        key = ECC.import_key(extract_bitstring_from_spki(key_file), curve_name="P-521")
         assert self.ref_public == key
 
     def test_import_sec1_compressed(self):
         key_file = load_file("ecc_p521_public_compressed.der")
-        extract_bitstring_from_spki(key_file)
-        key = ECC.import_key(key_file, curve_name="P521")
+        key = ECC.import_key(extract_bitstring_from_spki(key_file), curve_name="P-521")
         assert self.ref_public == key
 
     def test_import_rfc5915_der(self):
@@ -1110,7 +1101,6 @@ class TestExport_P192:
             self.ref_private.export_key(format="XXX")
 
         # Without 'protection', PKCS#8 uses the default scheme
-        self.ref_private.export_key(format="PEM", passphrase="secret", use_pkcs8=False)
         encoded = self.ref_private.export_key(format="PEM", passphrase="secret")
         assert "BEGIN ENCRYPTED PRIVATE KEY" in encoded
         assert ECC.import_key(encoded, "secret") == self.ref_private
@@ -1434,7 +1424,6 @@ class TestExport_P224:
             self.ref_private.export_key(format="XXX")
 
         # Without 'protection', PKCS#8 uses the default scheme
-        self.ref_private.export_key(format="PEM", passphrase="secret", use_pkcs8=False)
         encoded = self.ref_private.export_key(format="PEM", passphrase="secret")
         assert "BEGIN ENCRYPTED PRIVATE KEY" in encoded
         assert ECC.import_key(encoded, "secret") == self.ref_private
@@ -1728,7 +1717,6 @@ class TestExport_P256:
             self.ref_private.export_key(format="XXX")
 
         # Without 'protection', PKCS#8 uses the default scheme
-        self.ref_private.export_key(format="PEM", passphrase="secret", use_pkcs8=False)
         encoded = self.ref_private.export_key(format="PEM", passphrase="secret")
         assert "BEGIN ENCRYPTED PRIVATE KEY" in encoded
         assert ECC.import_key(encoded, "secret") == self.ref_private
@@ -2024,7 +2012,6 @@ class TestExport_P384:
             self.ref_private.export_key(format="XXX")
 
         # Without 'protection', PKCS#8 uses the default scheme
-        self.ref_private.export_key(format="PEM", passphrase="secret", use_pkcs8=False)
         encoded = self.ref_private.export_key(format="PEM", passphrase="secret")
         assert "BEGIN ENCRYPTED PRIVATE KEY" in encoded
         assert ECC.import_key(encoded, "secret") == self.ref_private
@@ -2332,7 +2319,6 @@ class TestExport_P521:
             self.ref_private.export_key(format="XXX")
 
         # Without 'protection', PKCS#8 uses the default scheme
-        self.ref_private.export_key(format="PEM", passphrase="secret", use_pkcs8=False)
         encoded = self.ref_private.export_key(format="PEM", passphrase="secret")
         assert "BEGIN ENCRYPTED PRIVATE KEY" in encoded
         assert ECC.import_key(encoded, "secret") == self.ref_private
@@ -2573,10 +2559,11 @@ class TestImportOpenSSHCurve:
     def test_public_base64(self):
         """Only the canonical base64 (as written by OpenSSH)"""
 
-        point = ECC.generate(curve="P-256").public_key().export_key(format="SEC1")
+        public_key = ECC.generate(curve="P-256").public_key()
+        point = public_key.export_key(format="SEC1")
         b64 = _openssh_public(b"ecdsa-sha2-nistp256", b"nistp256", point).split(b" ")[1]
         assert b64.endswith(b"=") and not b64.endswith(b"==")
-        ECC.import_key(b"ecdsa-sha2-nistp256 " + b64)
+        assert ECC.import_key(b"ecdsa-sha2-nistp256 " + b64) == public_key
 
         alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
         last = alphabet.index(b64[-2:-1])
@@ -2690,11 +2677,21 @@ class TestImport_Ed25519:
 
     def test_import_openssh_private_clear(self):
         key_file = load_file("ecc_ed25519_private_openssh.pem")
-        ECC.import_key(key_file)
+        key = ECC.import_key(key_file)
+        assert key.has_private()
+        # ecc_ed25519_public_openssh.txt is the public half of this key
+        ref_public = ECC.import_key(load_file("ecc_ed25519_public_openssh.txt"))
+        assert key.public_key() == ref_public
 
     def test_import_openssh_private_password(self):
         key_file = load_file("ecc_ed25519_private_openssh_pwd.pem")
-        ECC.import_key(key_file, b"password")
+        key = ECC.import_key(key_file, b"password")
+        assert key.has_private()
+        # The public key of this file, as printed by "ssh-keygen -y"
+        ref_public = ECC.import_key(
+            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICHNC69L0IPdGK1VhVBpRNoxcBOoDKZpGZ98pFEBo1wN"
+        )
+        assert key.public_key() == ref_public
 
 
 class TestExport_Ed25519:

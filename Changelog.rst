@@ -33,6 +33,9 @@ Resolved issues
   truncated fields, data after the last field, a key type in the data that differs from
   the one of the line (RSA did not check it), negative integers (RSA and DSA),
   and base64 that is not in its canonical form. Thanks to zul5050.
+* GH#996: Some ECC self-tests did not check what they were meant to:
+  ``0*G`` and ``n*G`` on Curve25519 and Curve448, the import of SEC1 points
+  on the NIST curves, and the import of OpenSSH Ed25519 private keys. Thanks to suimins.
 
 4.7.0 (30 November 2026)
 +++++++++++++++++++++++++

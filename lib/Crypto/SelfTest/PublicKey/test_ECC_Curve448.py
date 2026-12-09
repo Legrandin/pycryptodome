@@ -121,10 +121,10 @@ class TestEccPoint_Curve448:
         base = EccXPoint(5, "curve448")
 
         pointH = 0 * base
-        assert pointH.point_at_infinity()
+        assert pointH.is_point_at_infinity()
 
         pointH = CURVE448_ORDER * base
-        assert pointH.point_at_infinity()
+        assert pointH.is_point_at_infinity()
 
         pointH = base * 1
         assert pointH.x == 5
