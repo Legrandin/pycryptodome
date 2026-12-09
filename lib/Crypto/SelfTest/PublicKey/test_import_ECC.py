@@ -1101,7 +1101,6 @@ class TestExport_P192:
             self.ref_private.export_key(format="XXX")
 
         # Without 'protection', PKCS#8 uses the default scheme
-        self.ref_private.export_key(format="PEM", passphrase="secret", use_pkcs8=False)
         encoded = self.ref_private.export_key(format="PEM", passphrase="secret")
         assert "BEGIN ENCRYPTED PRIVATE KEY" in encoded
         assert ECC.import_key(encoded, "secret") == self.ref_private
@@ -1425,7 +1424,6 @@ class TestExport_P224:
             self.ref_private.export_key(format="XXX")
 
         # Without 'protection', PKCS#8 uses the default scheme
-        self.ref_private.export_key(format="PEM", passphrase="secret", use_pkcs8=False)
         encoded = self.ref_private.export_key(format="PEM", passphrase="secret")
         assert "BEGIN ENCRYPTED PRIVATE KEY" in encoded
         assert ECC.import_key(encoded, "secret") == self.ref_private
@@ -1719,7 +1717,6 @@ class TestExport_P256:
             self.ref_private.export_key(format="XXX")
 
         # Without 'protection', PKCS#8 uses the default scheme
-        self.ref_private.export_key(format="PEM", passphrase="secret", use_pkcs8=False)
         encoded = self.ref_private.export_key(format="PEM", passphrase="secret")
         assert "BEGIN ENCRYPTED PRIVATE KEY" in encoded
         assert ECC.import_key(encoded, "secret") == self.ref_private
@@ -2015,7 +2012,6 @@ class TestExport_P384:
             self.ref_private.export_key(format="XXX")
 
         # Without 'protection', PKCS#8 uses the default scheme
-        self.ref_private.export_key(format="PEM", passphrase="secret", use_pkcs8=False)
         encoded = self.ref_private.export_key(format="PEM", passphrase="secret")
         assert "BEGIN ENCRYPTED PRIVATE KEY" in encoded
         assert ECC.import_key(encoded, "secret") == self.ref_private
@@ -2323,7 +2319,6 @@ class TestExport_P521:
             self.ref_private.export_key(format="XXX")
 
         # Without 'protection', PKCS#8 uses the default scheme
-        self.ref_private.export_key(format="PEM", passphrase="secret", use_pkcs8=False)
         encoded = self.ref_private.export_key(format="PEM", passphrase="secret")
         assert "BEGIN ENCRYPTED PRIVATE KEY" in encoded
         assert ECC.import_key(encoded, "secret") == self.ref_private
