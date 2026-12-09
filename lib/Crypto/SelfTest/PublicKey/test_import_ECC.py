@@ -2680,11 +2680,21 @@ class TestImport_Ed25519:
 
     def test_import_openssh_private_clear(self):
         key_file = load_file("ecc_ed25519_private_openssh.pem")
-        ECC.import_key(key_file)
+        key = ECC.import_key(key_file)
+        assert key.has_private()
+        # ecc_ed25519_public_openssh.txt is the public half of this key
+        ref_public = ECC.import_key(load_file("ecc_ed25519_public_openssh.txt"))
+        assert key.public_key() == ref_public
 
     def test_import_openssh_private_password(self):
         key_file = load_file("ecc_ed25519_private_openssh_pwd.pem")
-        ECC.import_key(key_file, b"password")
+        key = ECC.import_key(key_file, b"password")
+        assert key.has_private()
+        # The public key of this file, as printed by "ssh-keygen -y"
+        ref_public = ECC.import_key(
+            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICHNC69L0IPdGK1VhVBpRNoxcBOoDKZpGZ98pFEBo1wN"
+        )
+        assert key.public_key() == ref_public
 
 
 class TestExport_Ed25519:
