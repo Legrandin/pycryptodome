@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from Crypto.Hash.AsconHash256 import _XOF128, _new_state, _raw_ascon_hash_lib
+from Crypto.Hash.AsconHash256 import _new_state, _raw_ascon_hash_lib
 from Crypto.Util._raw_api import (
     c_size_t,
     c_uint8_ptr_len,
@@ -16,6 +16,10 @@ from Crypto.Util._raw_api import (
     get_raw_buffer,
 )
 from Crypto.Util._typing import Buffer
+
+# The variant of the native module (the identifier v of SP 800-232,
+# as in the enum AsconHashVariant of src/ascon_hash.c)
+_XOF128 = 3
 
 
 class AsconXOF:

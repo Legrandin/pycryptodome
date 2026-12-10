@@ -7,10 +7,13 @@ from __future__ import annotations
 
 from typing import Optional
 
-from Crypto.Hash.AsconHash256 import _CXOF128
 from Crypto.Hash.AsconXOF128 import AsconXOF
 from Crypto.Util._raw_api import is_buffer
 from Crypto.Util._typing import Buffer
+
+# The variant of the native module (the identifier v of SP 800-232,
+# as in the enum AsconHashVariant of src/ascon_hash.c)
+_CXOF128 = 4
 
 # The maximum length of the customization string (2048 bits)
 MAX_CUSTOM_LEN = 256

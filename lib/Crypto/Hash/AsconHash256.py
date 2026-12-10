@@ -33,10 +33,9 @@ _raw_ascon_hash_lib = load_pycryptodome_raw_lib(
     """,
 )
 
-# The variants of the native module (the identifiers in the initial values)
+# The variant of the native module (the identifier v of SP 800-232,
+# as in the enum AsconHashVariant of src/ascon_hash.c)
 _HASH256 = 2
-_XOF128 = 3
-_CXOF128 = 4
 
 
 def _new_state(variant: int, custom: bytes, name: str) -> SmartPointer:
