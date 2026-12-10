@@ -40,8 +40,8 @@ Resolved issues
   when the iteration count of PBKDF1 or PBKDF2, or N, r or p of scrypt, is not an INTEGER,
   and (instead of ``IndexError``) when an AlgorithmIdentifier or the outer SEQUENCE has too few members.
   Thanks to marco8154.
-* ``ECC.import_key()`` raises ``ValueError`` (instead of ``IndexError``) for an OpenSSH
-  private ECDSA key with an empty public point.
+* GH#998: ``ECC.import_key()`` raises ``ValueError`` (instead of ``IndexError``) for an OpenSSH
+  private ECDSA key with an empty public point. Thanks to marco8154.
 
 4.7.0 (30 November 2026)
 +++++++++++++++++++++++++
