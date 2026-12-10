@@ -396,6 +396,13 @@ class TestAPI:
             cipher.decrypt_and_verify(ct, bad_tag, output=output)
         assert bytes(output) == bytes(len(ct))
 
+        # Also when the tag is not even a byte string
+        output = wrap(bytearray(b"\xaa" * len(ct)))
+        cipher = Ascon.new(KEY, nonce=NONCE)
+        with pytest.raises(TypeError):
+            cipher.decrypt_and_verify(ct, tag.hex(), output=output)
+        assert bytes(output) == bytes(len(ct))
+
     def test_empty(self):
         cipher = Ascon.new(KEY, nonce=NONCE)
         cipher.update(b"")
@@ -471,6 +478,22 @@ class TestFSM:
         for method, arg in ((cipher.update, b"a"), (cipher.encrypt, b"a"), (cipher.decrypt, b"a")):
             with pytest.raises(TypeError):
                 method(arg)
+
+    @pytest.mark.parametrize("method", ["encrypt", "decrypt"])
+    def test_failed_call(self, method):
+        # A call rejected because of its output does not change what can be called next
+        msg = b"message"
+        ct, tag = self.new().encrypt_and_digest(msg)
+
+        cipher = self.new()
+        for output in (bytearray(len(msg) - 1), b"\x00" * len(msg)):
+            with pytest.raises((ValueError, TypeError)):
+                getattr(cipher, method)(msg, output=output)
+        cipher.update(b"")
+        if method == "encrypt":
+            assert cipher.encrypt_and_digest(msg) == (ct, tag)
+        else:
+            assert cipher.decrypt_and_verify(ct, tag) == msg
 
     def test_after_verify(self):
         tag = self.new().digest()
