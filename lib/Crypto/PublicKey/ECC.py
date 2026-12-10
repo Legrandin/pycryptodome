@@ -1160,7 +1160,10 @@ def _import_openssh_private_ecc(data, password, max_iteration_count=None):
         public_key, decrypted = read_bytes(decrypted)
         point_x, point_y = import_eddsa_public_key(public_key)
 
+        # The seed, followed by the public key (OpenSSH rejects any other length)
         private_public_key, decrypted = read_bytes(decrypted)
+        if len(private_public_key) != seed_len + len(public_key):
+            raise ValueError("Incorrect private key length")
         seed = private_public_key[:seed_len]
 
         params = {"seed": seed, "curve": curve_name}

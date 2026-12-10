@@ -42,6 +42,8 @@ Resolved issues
   Thanks to marco8154.
 * GH#998: ``ECC.import_key()`` raises ``ValueError`` (instead of ``IndexError``) for an OpenSSH
   private ECDSA key with an empty public point. Thanks to marco8154.
+* ``ECC.import_key()`` rejects an OpenSSH private Ed25519 key whose private part
+  is not 64 bytes long (the seed followed by the public key), as OpenSSH does.
 
 4.7.0 (30 November 2026)
 +++++++++++++++++++++++++

@@ -2451,14 +2451,11 @@ def _openssh_public(key_type, curve_name, point):
     return key_type + b" " + base64.b64encode(blob)
 
 
-def _openssh_private(key_type, curve_name, key, point=None):
-    """An unencrypted OpenSSH private key, in the format of OpenSSH 6.5"""
+def _openssh_private_wrap(public, private):
+    """An unencrypted OpenSSH private key, in the format of OpenSSH 6.5,
+    from the public fields (with the key type) and the private ones"""
 
-    if point is None:
-        point = key.public_key().export_key(format="SEC1")
-    d = int(key.d).to_bytes(key.pointQ.size_in_bytes(), "big")
-    public = _ssh_string(key_type) + _ssh_string(curve_name) + _ssh_string(point)
-    body = struct.pack(">II", 1, 1) + public + _ssh_string(d) + _ssh_string(b"comment")
+    body = struct.pack(">II", 1, 1) + public + private + _ssh_string(b"comment")
     body += bytes(range(1, 8 - len(body) % 8 + 1)) if len(body) % 8 else b""
     encoded = b"openssh-key-v1\0" + _ssh_string(b"none") + _ssh_string(b"none") + _ssh_string(b"")
     encoded += struct.pack(">I", 1) + _ssh_string(public) + _ssh_string(body)
@@ -2467,6 +2464,23 @@ def _openssh_private(key_type, curve_name, key, point=None):
         + base64.encodebytes(encoded)
         + b"-----END OPENSSH PRIVATE KEY-----\n"
     )
+
+
+def _openssh_private(key_type, curve_name, key, point=None):
+    """An unencrypted OpenSSH private ECDSA key"""
+
+    if point is None:
+        point = key.public_key().export_key(format="SEC1")
+    d = int(key.d).to_bytes(key.pointQ.size_in_bytes(), "big")
+    public = _ssh_string(key_type) + _ssh_string(curve_name) + _ssh_string(point)
+    return _openssh_private_wrap(public, _ssh_string(d))
+
+
+def _openssh_private_ed25519(key, private):
+    """An unencrypted OpenSSH private Ed25519 key, with the given private field"""
+
+    public = _ssh_string(b"ssh-ed25519") + _ssh_string(key.public_key().export_key(format="raw"))
+    return _openssh_private_wrap(public, _ssh_string(private))
 
 
 class TestImportOpenSSHCurve:
@@ -2699,6 +2713,18 @@ class TestImport_Ed25519:
             "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICHNC69L0IPdGK1VhVBpRNoxcBOoDKZpGZ98pFEBo1wN"
         )
         assert key.public_key() == ref_public
+
+    @pytest.mark.parametrize("length", [0, 32, 63, 65, 96])
+    def test_import_openssh_private_length(self, length):
+        """The private field is the seed followed by the public key (64 bytes)"""
+
+        key = ECC.generate(curve="Ed25519")
+        private = key.seed + key.public_key().export_key(format="raw")
+        assert ECC.import_key(_openssh_private_ed25519(key, private)) == key
+
+        bad = (private + bytes(32))[:length]
+        with pytest.raises(ValueError, match="Incorrect private key length"):
+            ECC.import_key(_openssh_private_ed25519(key, bad))
 
 
 class TestExport_Ed25519:
