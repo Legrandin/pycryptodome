@@ -5,7 +5,19 @@ from binascii import unhexlify
 
 import pytest
 
-from Crypto.Hash import SHA1, SHA3_224, SHA3_256, SHA3_384, SHA3_512, SHA224, SHA256, SHA384, SHA512
+from Crypto.Hash import (
+    SHA1,
+    SHA3_224,
+    SHA3_256,
+    SHA3_384,
+    SHA3_512,
+    SHA224,
+    SHA256,
+    SHA384,
+    SHA512,
+    AsconHash256,
+    keccak,
+)
 from Crypto.PublicKey import RSA
 from Crypto.SelfTest.loader import load_test_vectors, load_test_vectors_wycheproof, wycheproof_id
 from Crypto.SelfTest.st_common import wycheproof_warnings
@@ -148,6 +160,25 @@ class TestPKCS1_15_NoParams:
         verifier = pkcs1_15.new(RSA.importKey(self.rsakey))
         hashed = SHA1.new(self.msg)
         verifier.verify(hashed, self.signature)
+
+
+class TestHashWithoutOID:
+    """A hash with no ASN.1 OID cannot be used: a clear TypeError,
+    not an AttributeError (or "Invalid signature")"""
+
+    @pytest.mark.parametrize(
+        "make_hash",
+        [lambda: AsconHash256.new(b"x"), lambda: keccak.new(digest_bits=256, data=b"x")],
+        ids=["AsconHash256", "Keccak"],
+    )
+    def test_sign_verify(self, make_hash):
+        signer = pkcs1_15.new(RSA.import_key(TestPKCS1_15_NoParams.rsakey))
+        with pytest.raises(TypeError, match=r"has no ASN\.1 OID"):
+            signer.sign(make_hash())
+
+        signature = signer.sign(SHA256.new(b"x"))
+        with pytest.raises(TypeError, match=r"has no ASN\.1 OID"):
+            signer.verify(make_hash(), signature)
 
 
 class TestPKCS1_Legacy_Module:

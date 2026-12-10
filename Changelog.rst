@@ -20,6 +20,8 @@ New features
 
 Resolved issues
 ---------------
+* ``pkcs1_15`` raises a clear ``TypeError`` (instead of an ``AttributeError``) when signing or
+  verifying with a hash that has no ASN.1 OID.
 * GH#983: The DER decoder raises ``ValueError`` (instead of ``IndexError``) for an indefinite length.
   Thanks to chenyangsu.
 * GH#984: ``DerObjectId.encode()`` raises ``ValueError`` for an OID with a negative component
