@@ -49,23 +49,23 @@ static const uint64_t init_cxof128[5] = {
 
 typedef struct {
     uint64_t S[5];
-    unsigned pos;           /* The bytes in the current block, 0..8 */
+    unsigned pos;           /* The bytes in the current block, 0..7 */
     int squeezing;
 } ascon_hash_state;
 
 /*
  * The current position in the block is read once, and kept in a local variable
- * that is always valid (0..8): even if the same object is (wrongly) used
+ * that is always valid (0..7): even if the same object is (wrongly) used
  * by several threads at once, no access goes outside the state.
  */
 static inline unsigned hash_pos(const ascon_hash_state *st)
 {
-    return st->pos % (HASH_RATE + 1);
+    return st->pos % HASH_RATE;
 }
 
 static void absorb(ascon_hash_state *st, const uint8_t *in, size_t len)
 {
-    unsigned pos = hash_pos(st) % HASH_RATE;
+    unsigned pos = hash_pos(st);
 
     /* Complete the current block */
     while (pos > 0 && len > 0) {
@@ -98,37 +98,44 @@ static void absorb(ascon_hash_state *st, const uint8_t *in, size_t len)
     st->pos = pos;
 }
 
-/* Pad the last block (possibly empty) and apply the permutation */
+/*
+ * Pad the last block (possibly empty) and apply the permutation:
+ * for the customization string of Ascon-CXOF128 (the message is padded in squeeze)
+ */
 static void pad(ascon_hash_state *st)
 {
-    ascon_xor_byte(st->S, hash_pos(st) % HASH_RATE, 0x01);
+    ascon_xor_byte(st->S, hash_pos(st), 0x01);
     ascon_p12(st->S);
     st->pos = 0;
 }
 
 static void squeeze(ascon_hash_state *st, uint8_t *out, size_t len)
 {
-    unsigned pos;
+    unsigned pos = hash_pos(st);
 
     if (!st->squeezing) {
-        pad(st);
+        /* Pad the last block: its permutation is the first one below */
+        ascon_xor_byte(st->S, pos, 0x01);
         st->squeezing = 1;
+        pos = 0;
     }
-    pos = hash_pos(st);
 
+    /*
+     * Each block of output starts with the permutation (pos == 0), which is
+     * applied only when its output is requested
+     */
     while (len > 0) {
-        if (pos == HASH_RATE) {
+        if (pos == 0) {
             ascon_p12(st->S);
-            pos = 0;
+            if (len >= HASH_RATE) {
+                STORE_U64_LITTLE(out, st->S[0]);
+                out += HASH_RATE;
+                len -= HASH_RATE;
+                continue;
+            }
         }
-        if (pos == 0 && len >= HASH_RATE) {
-            STORE_U64_LITTLE(out, st->S[0]);
-            out += HASH_RATE;
-            len -= HASH_RATE;
-            pos = HASH_RATE;
-            continue;
-        }
-        *out++ = ascon_get_byte(st->S, pos++);
+        *out++ = ascon_get_byte(st->S, pos);
+        pos = (pos + 1) % HASH_RATE;
         len--;
     }
 
