@@ -146,7 +146,9 @@ def _check_scrypt_params(N: int, r: int, p: int) -> None:
     (RFC 7914): N a power of 2 larger than 1, r and p positive,
     all of them INTEGERs."""
 
-    if not all(isinstance(x, int) for x in (N, r, p)) or N < 2 or (N & (N - 1)) or r < 1 or p < 1:
+    if not all(isinstance(x, int) for x in (N, r, p)):
+        raise PbesError("Invalid scrypt parameters")
+    if N < 2 or (N & (N - 1)) or r < 1 or p < 1:
         raise PbesError("Invalid scrypt parameters")
 
 
