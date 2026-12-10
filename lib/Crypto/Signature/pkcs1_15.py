@@ -53,7 +53,8 @@ class PKCS115_SigScheme:
 
         :return: the signature encoded as a *byte string*.
         :raise ValueError: if the RSA key is not long enough for the given hash algorithm.
-        :raise TypeError: if the RSA key has no private half.
+        :raise TypeError: if the RSA key has no private half,
+            or if the hash algorithm has no ASN.1 OID (it cannot be used with PKCS#1 v1.5).
         """
 
         # See 8.2.1 in RFC 8017
@@ -88,6 +89,7 @@ class PKCS115_SigScheme:
         :type signature: byte string
 
         :raise ValueError: if the signature is not valid.
+        :raise TypeError: if the hash algorithm has no ASN.1 OID (it cannot be used with PKCS#1 v1.5).
         """
 
         # See 8.2.2 in RFC 8017
@@ -175,7 +177,10 @@ def _EMSA_PKCS1_V1_5_ENCODE(msg_hash: Hash, emLen: int, with_hash_parameters: Op
     # should be omitted. They may be present, but when they are, they shall
     # have NULL value.
 
-    digestAlgo = DerSequence([DerObjectId(msg_hash.oid).encode()])
+    oid = getattr(msg_hash, "oid", None)
+    if oid is None:
+        raise TypeError("%s has no ASN.1 OID: it cannot be used with PKCS#1 v1.5" % type(msg_hash).__name__)
+    digestAlgo = DerSequence([DerObjectId(oid).encode()])
 
     if with_hash_parameters:
         digestAlgo.append(DerNull().encode())

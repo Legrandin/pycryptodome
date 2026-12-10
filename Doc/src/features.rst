@@ -50,6 +50,7 @@ Authenticated encryption
 * :ref:`EAX <eax_mode>`
 * :doc:`ChaCha20-Poly1305 and XChaCha20-Poly1305 </src/cipher/chacha20_poly1305>`
 * :doc:`AEGIS-128L and AEGIS-256 </src/cipher/aegis>` (RFC 10032)
+* :doc:`Ascon-AEAD128 </src/cipher/ascon>` (NIST SP 800-232)
 
 Key wrapping
 ~~~~~~~~~~~~
@@ -75,6 +76,7 @@ Cryptographic hashes
 * :doc:`BLAKE2b </src/hash/blake2b>` and :doc:`BLAKE2s </src/hash/blake2s>`
 * :doc:`TupleHash128 </src/hash/tuplehash128>` and :doc:`TupleHash256 </src/hash/tuplehash256>`
   (derived from SHA-3)
+* :doc:`Ascon-Hash256 </src/hash/ascon_hash256>` (NIST SP 800-232)
 * :doc:`Keccak </src/hash/keccak>` (original submission to SHA-3)
 * :doc:`SHA-1 </src/hash/sha1>` :legacy:`legacy`
 * :doc:`RIPEMD-160 </src/hash/ripemd160>` :legacy:`legacy`
@@ -89,6 +91,7 @@ Extendable-output functions (XOF)
 * :doc:`cSHAKE128 </src/hash/cshake128>` and :doc:`cSHAKE256 </src/hash/cshake256>`
 * :doc:`KangarooTwelve </src/hash/k12>`
 * :doc:`TurboSHAKE128 and TurboSHAKE256 </src/hash/turboshake>`
+* :doc:`Ascon-XOF128 </src/hash/ascon_xof128>` and :doc:`Ascon-CXOF128 </src/hash/ascon_cxof128>`
 
 Message Authentication Codes (MAC)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

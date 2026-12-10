@@ -102,6 +102,7 @@ Modern hash algorithms
     tuplehash256
     blake2s
     blake2b
+    ascon_hash256
 
 - SHA-2 family (FIPS 180-4)
 
@@ -124,6 +125,10 @@ Modern hash algorithms
     - :doc:`blake2s`
     - :doc:`blake2b`
 
+- Ascon family (NIST SP 800-232)
+
+    - :doc:`ascon_hash256`
+
 Extensible-Output Functions (XOF)
 ---------------------------------
 
@@ -136,6 +141,8 @@ Extensible-Output Functions (XOF)
     cshake256
     k12
     turboshake
+    ascon_xof128
+    ascon_cxof128
 
 A XOF is similar to a conventional cryptographic hash: it is
 a one-way function that maps a piece of data of arbitrary size to
@@ -164,6 +171,11 @@ Instead, it has a ``read(N)`` method to extract the next ``N`` bytes of the outp
 
 - :doc:`k12`
 - :doc:`turboshake`
+
+- Ascon family (NIST SP 800-232)
+
+    - :doc:`ascon_xof128`
+    - :doc:`ascon_cxof128`
 
 Message Authentication Code (MAC) algorithms
 --------------------------------------------

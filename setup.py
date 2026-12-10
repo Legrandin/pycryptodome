@@ -98,6 +98,7 @@ ext_modules = [
     ),
     Extension("Crypto.Hash._keccak", include_dirs=["src/"], sources=["src/keccak.c"], py_limited_api=True),
     Extension("Crypto.Hash._k12", include_dirs=["src/"], sources=["src/k12.c"], py_limited_api=True),
+    Extension("Crypto.Hash._ascon", include_dirs=["src/"], sources=["src/ascon_hash.c"], py_limited_api=True),
     Extension(
         "Crypto.Hash._keccak_avx2_bmi2",
         include_dirs=["src/"],
@@ -155,6 +156,12 @@ ext_modules = [
         "Crypto.Cipher._raw_aegis_armv8",
         include_dirs=["src/"],
         sources=["src/aegis_armv8.c"],
+        py_limited_api=True,
+    ),
+    Extension(
+        "Crypto.Cipher._raw_ascon",
+        include_dirs=["src/"],
+        sources=["src/ascon_aead.c"],
         py_limited_api=True,
     ),
     Extension("Crypto.Cipher._raw_arc2", include_dirs=["src/"], sources=["src/ARC2.c"], py_limited_api=True),

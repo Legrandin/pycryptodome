@@ -111,7 +111,7 @@ authentication (MAC). For instance:
 
 * :doc:`Modern modes of operation <modern>` for block ciphers (like GCM).
 * Stream ciphers paired with a MAC function, like :doc:`chacha20_poly1305`.
-* Dedicated authenticated ciphers, like :doc:`aegis`.
+* Dedicated authenticated ciphers, like :doc:`aegis` and :doc:`ascon`.
 
 .. toctree::
     :hidden:
@@ -123,6 +123,7 @@ authentication (MAC). For instance:
     salsa20
     chacha20_poly1305
     aegis
+    ascon
 
 .. toctree::
     :hidden:
