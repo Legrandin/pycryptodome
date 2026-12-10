@@ -1,7 +1,7 @@
 Ascon-AEAD128
 =============
 
-.. currentmodule:: Crypto.Cipher.Ascon
+.. module:: Crypto.Cipher.Ascon
 
 Ascon-AEAD128 is an authenticated cipher with associated data (AEAD),
 specified in `NIST SP 800-232`_, together with the hash functions of
@@ -27,6 +27,44 @@ counting the nonces, the associated data and the messages, encrypted or decrypte
 This module only checks the limit for a single message
 (it raises :exc:`Crypto.MessageTooLongError`):
 the application must replace the key before the total is reached.
+
+Example
+-------
+
+The API of the cipher and its finite state machine are the same as for the
+:doc:`modern modes of operation of block ciphers <modern>`.
+As with GCM and ChaCha20-Poly1305, :meth:`AsconCipher.decrypt` returns the plaintext
+*before* the tag is checked: do not use it until :meth:`AsconCipher.verify` succeeds,
+or use :meth:`AsconCipher.decrypt_and_verify`.
+
+This is an example of encryption::
+
+    >>> from Crypto.Cipher import Ascon
+    >>> from Crypto.Random import get_random_bytes
+    >>>
+    >>> header = b"header"
+    >>> data = b"secret"
+    >>> key = get_random_bytes(16)
+    >>> cipher = Ascon.new(key)
+    >>> cipher.update(header)
+    >>> ciphertext, tag = cipher.encrypt_and_digest(data)
+    >>> nonce = cipher.nonce
+
+The 16-byte nonce is generated randomly, and it is in the ``nonce`` attribute:
+it must be sent along with the ciphertext and the tag.
+
+This is how the receiver decrypts the data and checks its authenticity::
+
+    >>> from Crypto.Cipher import Ascon
+    >>>
+    >>> # We assume that the key was securely shared beforehand
+    >>> cipher = Ascon.new(key, nonce=nonce)
+    >>> cipher.update(header)
+    >>> try:
+    ...     plaintext = cipher.decrypt_and_verify(ciphertext, tag)
+    ...     print("The message was: " + plaintext.decode())
+    ... except ValueError:
+    ...     print("Incorrect decryption")
 
 Tag length
 ----------
@@ -111,47 +149,10 @@ The costs:
 
 A nonce must still never be reused with the same key.
 
-Example
--------
-
-The API of the cipher and its finite state machine are the same as for the
-:doc:`modern modes of operation of block ciphers <modern>`.
-As with GCM and ChaCha20-Poly1305, :meth:`AsconCipher.decrypt` returns the plaintext
-*before* the tag is checked: do not use it until :meth:`AsconCipher.verify` succeeds,
-or use :meth:`AsconCipher.decrypt_and_verify`.
-
-This is an example of encryption::
-
-    >>> from Crypto.Cipher import Ascon
-    >>> from Crypto.Random import get_random_bytes
-    >>>
-    >>> header = b"header"
-    >>> data = b"secret"
-    >>> key = get_random_bytes(16)
-    >>> cipher = Ascon.new(key)
-    >>> cipher.update(header)
-    >>> ciphertext, tag = cipher.encrypt_and_digest(data)
-    >>> nonce = cipher.nonce
-
-The 16-byte nonce is generated randomly, and it is in the ``nonce`` attribute:
-it must be sent along with the ciphertext and the tag.
-
-This is how the receiver decrypts the data and checks its authenticity::
-
-    >>> from Crypto.Cipher import Ascon
-    >>>
-    >>> # We assume that the key was securely shared beforehand
-    >>> cipher = Ascon.new(key, nonce=nonce)
-    >>> cipher.update(header)
-    >>> try:
-    ...     plaintext = cipher.decrypt_and_verify(ciphertext, tag)
-    ...     print("The message was: " + plaintext.decode())
-    ... except ValueError:
-    ...     print("Incorrect decryption")
-
 .. _NIST SP 800-232: https://doi.org/10.6028/NIST.SP.800-232
 
-.. automodule:: Crypto.Cipher.Ascon
+API
+---
 
 .. autofunction:: new
 

@@ -1,6 +1,8 @@
 Ascon-XOF128
 ============
 
+.. module:: Crypto.Hash.AsconXOF128
+
 Ascon-XOF128 is an *extendable-output function* (XOF) of the Ascon family,
 specified in `NIST SP 800-232`_ and designed for constrained devices.
 
@@ -23,5 +25,10 @@ See also :doc:`ascon_cxof128`, with a customization string.
 
 .. _NIST SP 800-232: https://doi.org/10.6028/NIST.SP.800-232
 
-.. automodule:: Crypto.Hash.AsconXOF128
+API
+---
+
+.. autofunction:: new
+
+.. autoclass:: AsconXOF
     :members:
