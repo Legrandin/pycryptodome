@@ -63,8 +63,7 @@ class AsconHash256_Hash:
     # The size of the resulting hash in bytes.
     digest_size: int = 32
 
-    def __init__(self, data: Optional[Buffer], update_after_digest: bool) -> None:
-        self._update_after_digest = update_after_digest
+    def __init__(self, data: Optional[Buffer]) -> None:
         self._digest_done = False
         self._state = _new_state(_HASH256, b"", "Ascon-Hash256")
         if data:
@@ -77,7 +76,7 @@ class AsconHash256_Hash:
             data (byte string/byte array/memoryview): The next chunk of the message being hashed.
         """
 
-        if self._digest_done and not self._update_after_digest:
+        if self._digest_done:
             raise TypeError("You can only call 'digest' or 'hexdigest' on this object")
 
         data_ptr, data_len = c_uint8_ptr_len(data)
@@ -133,24 +132,24 @@ class AsconHash256_Hash:
     def new(self, data: Optional[Buffer] = None) -> AsconHash256_Hash:
         """Create a fresh Ascon-Hash256 hash object."""
 
-        return type(self)(data, self._update_after_digest)
+        return type(self)(data)
 
 
-def new(data: Optional[Buffer] = None, *, update_after_digest: bool = False) -> AsconHash256_Hash:
+def new(data: Optional[Buffer] = None) -> AsconHash256_Hash:
     """Create a new hash object.
+
+    Once :meth:`AsconHash256_Hash.digest` has been called,
+    :meth:`AsconHash256_Hash.update` cannot be called anymore.
 
     Args:
         data (byte string/byte array/memoryview):
             The very first chunk of the message to hash.
             It is equivalent to an early call to :meth:`AsconHash256_Hash.update`.
-        update_after_digest (boolean):
-            Whether :meth:`AsconHash256_Hash.digest` can be followed by another
-            :meth:`AsconHash256_Hash.update` (default: ``False``).
 
     :Return: A :class:`AsconHash256_Hash` hash object
     """
 
-    return AsconHash256_Hash(data, update_after_digest)
+    return AsconHash256_Hash(data)
 
 
 def digest(data: Buffer) -> bytes:

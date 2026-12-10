@@ -169,15 +169,13 @@ class TestHash256:
 
     def test_update_after_digest(self):
         h = AsconHash256.new(b"abc")
-        h.digest()
+        d1 = h.digest()
+        assert h.digest() == d1
         with pytest.raises(TypeError):
             h.update(b"def")
 
-        h = AsconHash256.new(b"abc", update_after_digest=True)
-        d1 = h.digest()
-        assert h.digest() == d1
-        h.update(b"def")
-        assert h.digest() == AsconHash256.digest(b"abcdef")
+        with pytest.raises(TypeError):
+            AsconHash256.new(b"abc", update_after_digest=True)
 
     def test_copy(self):
         h = AsconHash256.new(b"abc")
@@ -193,10 +191,12 @@ class TestHash256:
             h3.update(b"z")
 
     def test_new(self):
-        h = AsconHash256.new(b"abc", update_after_digest=True)
-        h2 = h.new(b"def")
+        # A fresh object, even from one that has been digested
+        h = AsconHash256.new(b"abc")
+        h.digest()
+        h2 = h.new(b"de")
+        h2.update(b"f")
         assert h2.digest() == AsconHash256.digest(b"def")
-        h2.update(b"g")
 
     def test_types(self):
         for data in (bytearray(b"abc"), memoryview(b"abc")):
