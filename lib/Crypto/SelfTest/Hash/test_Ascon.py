@@ -9,6 +9,7 @@ import pytest
 
 from Crypto.Hash import HMAC, AsconCXOF128, AsconHash256, AsconXOF128
 from Crypto.SelfTest.loader import load_test_vectors
+from Crypto.SelfTest.st_common import mark_slow_except
 
 # From the KAT files of the reference implementation (count, Msg, [Z,] MD),
 # so that some vectors are tested even without the package pycryptodome-test-vectors
@@ -102,12 +103,17 @@ def _load(filename, description):
     return load_test_vectors(("Hash", "Ascon"), filename, description, {"count": int}) or []
 
 
+def _load_kat(filename, description):
+    # About 1000 vectors each: a sample of them when the slow tests are skipped
+    return mark_slow_except(_load(filename, description), 33)
+
+
 def _tv_id(tv):
     return str(tv.count)
 
 
 class TestVectorsFiles:
-    @pytest.mark.parametrize("tv", _load("LWC_HASH_KAT_128_256.txt", "Ascon-Hash256 KAT"), ids=_tv_id)
+    @pytest.mark.parametrize("tv", _load_kat("LWC_HASH_KAT_128_256.txt", "Ascon-Hash256 KAT"), ids=_tv_id)
     def test_hash256_kat(self, tv):
         assert AsconHash256.new(tv.msg).digest() == tv.md
         assert AsconHash256.digest(tv.msg) == tv.md
@@ -117,7 +123,7 @@ class TestVectorsFiles:
         assert AsconHash256.new(tv.msg).digest() == tv.md
         assert AsconHash256.digest(tv.msg) == tv.md
 
-    @pytest.mark.parametrize("tv", _load("LWC_XOF_KAT_128_512.txt", "Ascon-XOF128 KAT"), ids=_tv_id)
+    @pytest.mark.parametrize("tv", _load_kat("LWC_XOF_KAT_128_512.txt", "Ascon-XOF128 KAT"), ids=_tv_id)
     def test_xof128_kat(self, tv):
         assert AsconXOF128.new(tv.msg).read(len(tv.md)) == tv.md
 
@@ -125,7 +131,7 @@ class TestVectorsFiles:
     def test_xof128_acvp(self, tv):
         assert AsconXOF128.new(tv.msg).read(len(tv.md)) == tv.md
 
-    @pytest.mark.parametrize("tv", _load("LWC_CXOF_KAT_128_512.txt", "Ascon-CXOF128 KAT"), ids=_tv_id)
+    @pytest.mark.parametrize("tv", _load_kat("LWC_CXOF_KAT_128_512.txt", "Ascon-CXOF128 KAT"), ids=_tv_id)
     def test_cxof128_kat(self, tv):
         assert AsconCXOF128.new(tv.msg, custom=tv.z).read(len(tv.md)) == tv.md
 

@@ -41,6 +41,21 @@ def mark_slow(params):
     return [pytest.param(p, marks=pytest.mark.slow) for p in params]
 
 
+def mark_slow_except(params, keep):
+    """Mark the given pytest parameters as slow, except for ``keep`` of them.
+
+    The parameters that are not marked are spread evenly over the list
+    (the first and the last one included), so that a large set of test
+    vectors is still sampled when the slow tests are skipped."""
+    params = list(params)
+    if len(params) <= keep:
+        return params
+    fast = {round(i * (len(params) - 1) / max(keep - 1, 1)) for i in range(keep)}
+    return [p for i, p in enumerate(params) if i in fast] + mark_slow(
+        [p for i, p in enumerate(params) if i not in fast]
+    )
+
+
 def wycheproof_warnings():
     """Return True if Wycheproof test vectors marked with warnings must be reported"""
     return options["wycheproof_warnings"]

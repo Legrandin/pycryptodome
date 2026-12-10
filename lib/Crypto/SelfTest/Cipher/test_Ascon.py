@@ -9,6 +9,7 @@ import pytest
 
 from Crypto.Cipher import Ascon
 from Crypto.SelfTest.loader import load_test_vectors, load_test_vectors_wycheproof, wycheproof_id
+from Crypto.SelfTest.st_common import mark_slow_except
 from Crypto.Util.strxor import strxor
 
 KEY = bytes(range(16))
@@ -82,7 +83,8 @@ def _load_kat():
     tvs = load_test_vectors(
         ("Cipher", "Ascon"), "LWC_AEAD_KAT_128_128.txt", "Ascon-AEAD128 KAT", {"count": int}
     )
-    return tvs or []
+    # 1089 vectors: a sample of them when the slow tests are skipped
+    return mark_slow_except(tvs or [], 33)
 
 
 def _load_acvp():
@@ -90,8 +92,12 @@ def _load_acvp():
     return tvs or []
 
 
+def _tv_id(tv):
+    return str(tv.count)
+
+
 class TestVectorsFiles:
-    @pytest.mark.parametrize("tv", _load_kat(), ids=lambda tv: str(tv.count))
+    @pytest.mark.parametrize("tv", _load_kat(), ids=_tv_id)
     def test_kat(self, tv):
         ct, tag = tv.ct[:-16], tv.ct[-16:]
 
@@ -103,7 +109,7 @@ class TestVectorsFiles:
         cipher.update(tv.ad)
         assert cipher.decrypt_and_verify(ct, tag) == tv.pt
 
-    @pytest.mark.parametrize("tv", _load_acvp(), ids=lambda tv: str(tv.count))
+    @pytest.mark.parametrize("tv", _load_acvp(), ids=_tv_id)
     def test_acvp(self, tv):
         key = tv.key + getattr(tv, "key2", b"")
 
