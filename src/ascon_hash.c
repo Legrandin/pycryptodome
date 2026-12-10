@@ -219,7 +219,8 @@ EXPORT_SYM int ascon_hash_squeeze(ascon_hash_state *st, uint8_t *out, size_t len
 
 /*
  * The first len bytes of output (Ascon-Hash256: 32 bytes), computed
- * on a copy of the state: the message can be extended afterwards.
+ * on a copy: the state is unchanged, so the digest can be computed again
+ * (more data could also be absorbed). Not allowed after the first squeeze.
  */
 EXPORT_SYM int ascon_hash_digest(const ascon_hash_state *st, uint8_t *out, size_t len)
 {
