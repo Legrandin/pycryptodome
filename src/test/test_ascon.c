@@ -524,6 +524,21 @@ static void test_invalid_position(void)
     }
 }
 
+/* A phase that is not valid (a corrupted state) is refused, as after the tag */
+static void test_invalid_phase(void)
+{
+    ascon_aead_state *st;
+    uint8_t key[16] = { 0 }, nonce[16] = { 0 }, buf[16] = { 0 }, tag[16];
+
+    assert(ascon_aead_init(key, 16, nonce, 16, &st) == 0);
+    st->phase = (enum Phase)(DONE + 1);
+    assert(ascon_aead_update_ad(st, buf, 1) == ERR_STATE);
+    assert(ascon_aead_encrypt(st, buf, buf, 1) == ERR_STATE);
+    assert(ascon_aead_decrypt(st, buf, buf, 1) == ERR_STATE);
+    assert(ascon_aead_digest(st, tag, 16) == ERR_STATE);
+    assert(ascon_aead_destroy(st) == 0);
+}
+
 int main(void)
 {
     test_sbox();
@@ -538,6 +553,7 @@ int main(void)
     test_aead_max_len();
     test_hash_errors();
     test_invalid_position();
+    test_invalid_phase();
     printf("Ascon: all tests passed\n");
     return 0;
 }

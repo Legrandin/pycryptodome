@@ -193,7 +193,7 @@ static int ascon_crypt(ascon_aead_state *st, const uint8_t *in, uint8_t *out, si
 
     if (NULL == st || NULL == in || NULL == out)
         return ERR_NULL;
-    if (st->phase == DONE)
+    if (st->phase != ASSOCIATED_DATA && st->phase != MESSAGE)
         return ERR_STATE;
     res = add_length(st, len);
     if (res)
@@ -272,7 +272,7 @@ EXPORT_SYM int ascon_aead_digest(ascon_aead_state *st, uint8_t *tag, size_t tag_
         return ERR_NULL;
     if (tag_len == 0 || tag_len > 16)
         return ERR_TAG_SIZE;
-    if (st->phase == DONE)
+    if (st->phase != ASSOCIATED_DATA && st->phase != MESSAGE)
         return ERR_STATE;
     start_message(st);
 
