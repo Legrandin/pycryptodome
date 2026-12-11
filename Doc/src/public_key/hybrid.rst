@@ -14,7 +14,8 @@ the enum :class:`Crypto.PublicKey.Hybrid.ParamSet`
 (also available as constants at the module level, for instance ``Hybrid.MLKEM768_X25519``).
 The parameter set also decides what the key can be used for.
 
-Currently, hybrid keys are used with :ref:`HPKE <hpke>`.
+The hybrid KEM keys are used with :ref:`HPKE <hpke>`, and the composite signature keys
+with :doc:`Composite ML-DSA <../signature/composite>`.
 They can be stored and exchanged in their raw form (see :ref:`below <hybrid_raw>`),
 and the composite signature keys also in PKCS#8 and X.509.
 
