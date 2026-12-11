@@ -6,6 +6,7 @@ import json
 import os
 import pickle
 from binascii import unhexlify
+from math import gcd
 
 import pytest
 
@@ -485,6 +486,21 @@ class TestCompositeKey:
         for k in (key, pub):
             with pytest.raises(ValueError):
                 _ = k.seed
+
+    def test_eq_private_part(self):
+        # Two private keys with the same public key, but a different (valid) RSA d
+        param_set = ParamSet.MLDSA44_RSA2048_PKCS15_SHA256
+        key = sig_key(param_set)
+        rsa = RSA.import_key(key.sk[32:])
+        p, q, e, d = int(rsa.p), int(rsa.q), int(rsa.e), int(rsa.d)
+        lam = (p - 1) * (q - 1) // gcd(p - 1, q - 1)
+        rsa2 = RSA.construct((int(rsa.n), e, d + lam, p, q))
+        key2 = Hybrid.construct(param_set=param_set, sk=key.sk[:32] + rsa2.export_key("DER"))
+
+        assert key2.pk == key.pk
+        assert key2.public_key() == key.public_key()
+        assert key2 != key
+        assert Hybrid.construct(param_set=param_set, sk=key.sk) == key
 
     @pytest.mark.parametrize("param_set", FAST_SIG_PARAM_SETS)
     def test_construct_errors(self, param_set):

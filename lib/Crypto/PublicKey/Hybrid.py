@@ -678,10 +678,16 @@ class HybridKey:
         if not isinstance(other, HybridKey):
             return False
 
-        if other.has_private() != self.has_private():
+        if other.param_set != self.param_set or other.pk != self.pk:
             return False
 
-        return other.param_set == self.param_set and other.pk == self.pk
+        if self._secret is None or other._secret is None:
+            # Two public keys, or a public and a private one
+            return self._secret is None and other._secret is None
+
+        # A public key can have more than one private key
+        # (for instance, RSA with a different but valid d)
+        return hmac.compare_digest(self._secret, other._secret)
 
     def __repr__(self) -> str:
         return "HybridKey(param_set=%s, private=%s)" % (self.param_set, self.has_private())
