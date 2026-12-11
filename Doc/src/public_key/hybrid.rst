@@ -19,8 +19,8 @@ with :doc:`Composite ML-DSA <../signature/composite>`.
 They can be stored and exchanged in their raw form (see :ref:`below <hybrid_raw>`),
 and the composite signature keys also in PKCS#8 and X.509.
 
-Hybrid KEMs (ML-KEM + ECDH)
----------------------------
+Hybrid KEMs
+-----------
 
 A hybrid KEM combines a post-quantum KEM (:doc:`ML-KEM <mlkem>`) with
 a traditional one (ECDH), to agree on a shared secret.
@@ -90,11 +90,35 @@ A key is fully described by its parameter set and by one of two byte strings:
 
 .. _hybrid_composite:
 
-Composite signatures (ML-DSA + RSA, ECDSA or EdDSA)
----------------------------------------------------
+Composite signatures
+--------------------
 
 The parameter sets ``Hybrid.MLDSA*`` are the composite ML-DSA signatures of `RFC 10073`_
-(see :doc:`../signature/composite` for the list and for signing).
+(see :doc:`../signature/composite` for signing):
+
+.. csv-table::
+   :header: Constant, Components, "Public key (bytes)", "Signature (bytes)"
+   :class: compact-table
+
+   "``Hybrid.MLDSA44_RSA2048_PSS_SHA256``", "ML-DSA-44 + RSA-PSS 2048", "1582", "2676"
+   "``Hybrid.MLDSA44_RSA2048_PKCS15_SHA256``", "ML-DSA-44 + RSA PKCS#1 v1.5 2048", "1582", "2676"
+   "``Hybrid.MLDSA44_ED25519_SHA512``", "ML-DSA-44 + Ed25519", "1344", "2484"
+   "``Hybrid.MLDSA44_ECDSA_P256_SHA256``", "ML-DSA-44 + ECDSA P-256", "1377", "up to 2492"
+   "``Hybrid.MLDSA65_RSA3072_PSS_SHA512``", "ML-DSA-65 + RSA-PSS 3072", "2350", "3693"
+   "``Hybrid.MLDSA65_RSA3072_PKCS15_SHA512``", "ML-DSA-65 + RSA PKCS#1 v1.5 3072", "2350", "3693"
+   "``Hybrid.MLDSA65_RSA4096_PSS_SHA512``", "ML-DSA-65 + RSA-PSS 4096", "2478", "3821"
+   "``Hybrid.MLDSA65_RSA4096_PKCS15_SHA512``", "ML-DSA-65 + RSA PKCS#1 v1.5 4096", "2478", "3821"
+   "``Hybrid.MLDSA65_ECDSA_P256_SHA512``", "ML-DSA-65 + ECDSA P-256", "2017", "up to 3381"
+   "``Hybrid.MLDSA65_ECDSA_P384_SHA512``", "ML-DSA-65 + ECDSA P-384", "2049", "up to 3413"
+   "``Hybrid.MLDSA65_ED25519_SHA512``", "ML-DSA-65 + Ed25519", "1984", "3373"
+   "``Hybrid.MLDSA87_ECDSA_P384_SHA512``", "ML-DSA-87 + ECDSA P-384", "2689", "up to 4731"
+   "``Hybrid.MLDSA87_ED448_SHAKE256``", "ML-DSA-87 + Ed448", "2649", "4741"
+   "``Hybrid.MLDSA87_RSA3072_PSS_SHA512``", "ML-DSA-87 + RSA-PSS 3072", "2990", "5011"
+   "``Hybrid.MLDSA87_RSA4096_PSS_SHA512``", "ML-DSA-87 + RSA-PSS 4096", "3118", "5139"
+   "``Hybrid.MLDSA87_ECDSA_P521_SHA512``", "ML-DSA-87 + ECDSA P-521", "2725", "up to 4766"
+
+For RSA, the size of the public key assumes the usual public exponent (65537).
+
 A private key is :attr:`HybridKey.sk`: the 32-byte ML-DSA seed followed by
 the traditional private key; the public key is :attr:`HybridKey.pk`.
 Both can be rebuilt with :func:`construct`, and the keys can be exported
@@ -115,28 +139,12 @@ API
 ---
 
 .. autoclass:: ParamSet
-    :members:
+    :members: MLKEM768_P256_DRAFT, MLKEM768_X25519, MLKEM1024_P384_DRAFT
     :member-order: bysource
 
 .. autodata:: MLKEM768_P256_DRAFT
 .. autodata:: MLKEM768_X25519
 .. autodata:: MLKEM1024_P384_DRAFT
-.. autodata:: MLDSA44_RSA2048_PSS_SHA256
-.. autodata:: MLDSA44_RSA2048_PKCS15_SHA256
-.. autodata:: MLDSA44_ED25519_SHA512
-.. autodata:: MLDSA44_ECDSA_P256_SHA256
-.. autodata:: MLDSA65_RSA3072_PSS_SHA512
-.. autodata:: MLDSA65_RSA3072_PKCS15_SHA512
-.. autodata:: MLDSA65_RSA4096_PSS_SHA512
-.. autodata:: MLDSA65_RSA4096_PKCS15_SHA512
-.. autodata:: MLDSA65_ECDSA_P256_SHA512
-.. autodata:: MLDSA65_ECDSA_P384_SHA512
-.. autodata:: MLDSA65_ED25519_SHA512
-.. autodata:: MLDSA87_ECDSA_P384_SHA512
-.. autodata:: MLDSA87_ED448_SHAKE256
-.. autodata:: MLDSA87_RSA3072_PSS_SHA512
-.. autodata:: MLDSA87_RSA4096_PSS_SHA512
-.. autodata:: MLDSA87_ECDSA_P521_SHA512
 
 .. autofunction:: generate
 
