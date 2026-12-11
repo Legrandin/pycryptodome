@@ -229,6 +229,11 @@ class TestSignVerify:
         key = get_key(param_set)
         msg = b"message"
 
+        # A verifier accepts any signing option, also the ones it could not sign with
+        sig = composite.new(key, "rfc10073").sign(msg)
+        for options in ({"deterministic": True}, {"deterministic": True, "randfunc": lambda n: bytes(n)}):
+            composite.new(key.public_key(), "rfc10073", **options).verify(msg, sig)
+
         if "PSS" in param_set.value:
             with pytest.raises(ValueError):
                 composite.new(key, "rfc10073", deterministic=True)

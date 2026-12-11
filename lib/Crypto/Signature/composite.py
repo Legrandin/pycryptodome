@@ -168,15 +168,16 @@ def new(
             ML-DSA is *hedged*, and ECDSA and RSASSA-PSS use random nonces and salts.
             If ``True``, the signature only depends on the key, the context and
             the message: ML-DSA is deterministic, and ECDSA follows `RFC 6979`_.
-            It cannot be used with RSASSA-PSS.
+            It cannot be used to sign with RSASSA-PSS.
             Ed25519, Ed448 and RSASSA-PKCS1-v1_5 are always deterministic.
-            Verification is the same in all cases.
+            Verification is the same in all cases (with a public key,
+            this option and ``randfunc`` are ignored).
 
         randfunc (callable):
             The RNG for the randomized signatures: a function that returns
             the requested number of random bytes.
             If ``None``, :func:`Crypto.Random.get_random_bytes` is used.
-            It cannot be combined with ``deterministic=True``.
+            It cannot be combined with ``deterministic=True`` (to sign).
 
     .. _`RFC 10073`: https://www.rfc-editor.org/rfc/rfc10073.html
     .. _`RFC 6979`: https://www.rfc-editor.org/rfc/rfc6979.html
@@ -195,7 +196,8 @@ def new(
     if len(context) > _MAX_CONTEXT_LEN:
         raise ValueError("The context must not be longer than %d bytes" % _MAX_CONTEXT_LEN)
 
-    if deterministic:
+    # Only signing depends on these options: a verifier accepts any of them
+    if deterministic and key.has_private():
         if randfunc is not None:
             raise ValueError("'randfunc' cannot be used for deterministic signatures")
         if key._sig_cfg.trad == _RSA_PSS:
