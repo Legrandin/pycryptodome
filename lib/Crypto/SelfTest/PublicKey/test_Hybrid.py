@@ -6,7 +6,7 @@ import json
 import os
 import pickle
 from binascii import unhexlify
-from math import gcd
+from math import gcd, lcm
 
 import pytest
 
@@ -18,6 +18,7 @@ from Crypto.PublicKey.Hybrid import HybridKey, ParamSet
 from Crypto.SelfTest.loader import warn_skipped_tests
 from Crypto.SelfTest.st_common import mark_slow
 from Crypto.Util.asn1 import DerSequence
+from Crypto.Util.number import getPrime
 
 try:
     import pycryptodome_test_vectors  # type: ignore
@@ -614,6 +615,41 @@ class TestCompositeKey:
             Hybrid.construct(param_set=param_set, sk=seed + small_sk)
         with pytest.raises(ValueError):
             Hybrid.construct(param_set=param_set, pk=pk_pq + DerSequence([small.n, small.e]).encode())
+
+    def test_rsa_private_encodings(self):
+        """The RSAPrivateKey must have version 0, no otherPrimeInfos
+        and the correct CRT components (RFC 10073, Section 4.2)"""
+
+        param_set = ParamSet.MLDSA44_RSA2048_PKCS15_SHA256
+        key = sig_key(param_set)
+        seed = key.sk[:32]
+        rsa_key = RSA.import_key(key.sk[32:])
+        n, e, d, p, q = int(rsa_key.n), int(rsa_key.e), int(rsa_key.d), int(rsa_key.p), int(rsa_key.q)
+        fields = [0, n, e, d, p, q, d % (p - 1), d % (q - 1), pow(q, -1, p)]
+        assert Hybrid.construct(param_set=param_set, sk=seed + DerSequence(fields).encode()) == key
+
+        bad_keys = []
+        for index, delta in ((6, p - 1), (7, q - 1), (8, p)):
+            # A CRT component that is not reduced
+            wrong = list(fields)
+            wrong[index] += delta
+            bad_keys.append(wrong)
+        # Version 1 (multi-prime), without and with otherPrimeInfos
+        bad_keys.append([1] + fields[1:])
+        while True:
+            p3, q3, r3 = getPrime(683), getPrime(683), getPrime(682)
+            n3 = p3 * q3 * r3
+            if n3.bit_length() == 2048 and gcd(e, (p3 - 1) * (q3 - 1) * (r3 - 1)) == 1:
+                break
+        d3 = pow(e, -1, lcm(p3 - 1, q3 - 1, r3 - 1))
+        other_primes = DerSequence([DerSequence([r3, d3 % (r3 - 1), pow(p3 * q3, -1, r3)])])
+        bad_keys.append([1, n3, e, d3, p3, q3, d3 % (p3 - 1), d3 % (q3 - 1), pow(q3, -1, p3), other_primes])
+        # Version 0 with otherPrimeInfos
+        bad_keys.append(fields + [other_primes])
+
+        for bad in bad_keys:
+            with pytest.raises(ValueError):
+                Hybrid.construct(param_set=param_set, sk=seed + DerSequence(bad).encode())
 
     def test_eddsa_encodings(self):
         key = sig_key(ParamSet.MLDSA44_ED25519_SHA512)
