@@ -9,9 +9,9 @@ It protects against quantum computers (thanks to the post-quantum algorithm)
 without relying only on an algorithm that is still relatively new
 (the traditional one is still there, should the post-quantum one fail).
 
-The combination is selected by the ``param_set`` argument, one of the members of
-the enum :class:`Crypto.PublicKey.Hybrid.ParamSet`
-(also available as constants at the module level, for instance ``Hybrid.MLKEM768_X25519``).
+The combination is selected by the ``param_set`` argument: one of the constants
+in the tables below, for instance ``Hybrid.MLKEM768_X25519``
+(they are also the members of the enum ``Hybrid.ParamSet``).
 The parameter set also decides what the key can be used for.
 
 The hybrid KEM keys are used with :ref:`HPKE <hpke>`, and the composite signature keys
@@ -28,12 +28,12 @@ This module implements the hybrid KEMs of `draft-irtf-cfrg-concrete-hybrid-kems`
 which are the ones used by HPKE (`draft-ietf-hpke-pq`_):
 
 .. csv-table::
-   :header: Hybrid KEM, Constant, Components, Public key, Ciphertext
-   :widths: 20, 30, 20, 15, 15
+   :header: Constant, Components, "Public key (bytes)", "Ciphertext (bytes)"
+   :class: compact-table
 
-   "MLKEM768-P256", "``Hybrid.MLKEM768_P256_DRAFT``", "ML-KEM-768 and NIST P-256", "1249 bytes", "1153 bytes"
-   "MLKEM768-X25519", "``Hybrid.MLKEM768_X25519``", "ML-KEM-768 and X25519", "1216 bytes", "1120 bytes"
-   "MLKEM1024-P384", "``Hybrid.MLKEM1024_P384_DRAFT``", "ML-KEM-1024 and NIST P-384", "1665 bytes", "1665 bytes"
+   "``Hybrid.MLKEM768_P256_DRAFT``", "ML-KEM-768 + ECDH P-256", "1249", "1153"
+   "``Hybrid.MLKEM768_X25519``", "ML-KEM-768 + X25519", "1216", "1120"
+   "``Hybrid.MLKEM1024_P384_DRAFT``", "ML-KEM-1024 + ECDH P-384", "1665", "1665"
 
 MLKEM768-X25519 is the same as X-Wing, which is stable.
 
@@ -137,14 +137,6 @@ with :meth:`HybridKey.export_key` and imported with :func:`import_key`
 
 API
 ---
-
-.. autoclass:: ParamSet
-    :members: MLKEM768_P256_DRAFT, MLKEM768_X25519, MLKEM1024_P384_DRAFT
-    :member-order: bysource
-
-.. autodata:: MLKEM768_P256_DRAFT
-.. autodata:: MLKEM768_X25519
-.. autodata:: MLKEM1024_P384_DRAFT
 
 .. autofunction:: generate
 

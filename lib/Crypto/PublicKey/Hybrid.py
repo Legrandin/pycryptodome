@@ -568,7 +568,7 @@ class HybridKey:
     Use :func:`generate`, :func:`construct` or :func:`import_key` instead.
 
     :ivar param_set: The combination of algorithms.
-    :vartype param_set: :class:`ParamSet`
+    :vartype param_set: ``ParamSet``
     """
 
     def __init__(
@@ -1092,7 +1092,7 @@ def generate(*, param_set: ParamSet, randfunc: Optional[RNG] = None) -> HybridKe
     """Generate a new hybrid private key.
 
     Args:
-      param_set (:class:`ParamSet`):
+      param_set (``ParamSet``):
         Mandatory. The combination of algorithms, for instance ``Hybrid.MLKEM768_X25519``.
 
       randfunc (callable):
@@ -1132,7 +1132,7 @@ def construct(
     and :attr:`HybridKey.pk`.
 
     Args:
-      param_set (:class:`ParamSet`):
+      param_set (``ParamSet``):
         Mandatory. The combination of algorithms, for instance ``Hybrid.MLKEM768_X25519``.
 
       seed (bytes):
