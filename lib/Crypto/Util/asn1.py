@@ -79,6 +79,28 @@ def _as_bytes(data: Any, what: str) -> bytes:
     raise ValueError("%s must be a byte string, not %s" % (what, type(data).__name__))
 
 
+# The names of the universal tags of this module, by identifier octet
+_TAG_NAMES = {
+    0x01: "BOOLEAN",
+    0x02: "INTEGER",
+    0x03: "BIT STRING",
+    0x04: "OCTET STRING",
+    0x05: "NULL",
+    0x06: "OBJECT IDENTIFIER",
+    0x30: "SEQUENCE",
+    0x31: "SET",
+}
+
+
+def _describe_tag(tag_octet: int) -> str:
+    """Describe an identifier octet, for the error messages"""
+    if tag_octet in _TAG_NAMES:
+        return "0x%02x (%s)" % (tag_octet, _TAG_NAMES[tag_octet])
+    if tag_octet & 0xC0 == 0x80:
+        return "0x%02x ([%d])" % (tag_octet, tag_octet & 0x1F)
+    return "0x%02x" % tag_octet
+
+
 class BytesIO_EOF:
     """This class differs from BytesIO in that a ValueError exception is
     raised whenever EOF is reached."""
@@ -319,7 +341,10 @@ class DerObject:
             raise ValueError("Unsupported DER tag: high tag number")
         if self._tag_octet is not None:
             if idOctet != self._tag_octet:
-                raise ValueError("Unexpected DER tag")
+                raise ValueError(
+                    "Unexpected DER tag %s, expected %s"
+                    % (_describe_tag(idOctet), _describe_tag(self._tag_octet))
+                )
         else:
             self._tag_octet = idOctet
         length = self._decodeLen(s)
@@ -331,7 +356,10 @@ class DerObject:
             p = BytesIO_EOF(self.payload)
             inner_octet = p.read_byte()
             if inner_octet != self._inner_tag_octet:
-                raise ValueError("Unexpected internal DER tag")
+                raise ValueError(
+                    "Unexpected internal DER tag %s, expected %s"
+                    % (_describe_tag(inner_octet), _describe_tag(self._inner_tag_octet))
+                )
             length = self._decodeLen(p)
             self.payload = p.read(length)
 
@@ -793,14 +821,17 @@ class DerSequence(DerObject):
                 derInt.decode(data, strict=strict)
                 self._seq.append(derInt.value)
 
-        ok = True
         if isinstance(self._nr_elements, int):
-            ok = len(self._seq) == self._nr_elements
-        elif self._nr_elements is not None:
-            ok = len(self._seq) in self._nr_elements
-
-        if not ok:
-            raise ValueError("Unexpected number of members (%d) in the sequence" % len(self._seq))
+            if len(self._seq) != self._nr_elements:
+                raise ValueError(
+                    "Unexpected number of members (%d) in the sequence, expected %d"
+                    % (len(self._seq), self._nr_elements)
+                )
+        elif self._nr_elements is not None and len(self._seq) not in self._nr_elements:
+            raise ValueError(
+                "Unexpected number of members (%d) in the sequence, expected one of %s"
+                % (len(self._seq), ", ".join(str(x) for x in sorted(self._nr_elements)))
+            )
 
 
 class DerOctetString(DerObject):

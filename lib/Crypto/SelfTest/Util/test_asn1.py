@@ -1217,3 +1217,23 @@ class TestTagOptions:
         for der_type in (DerOctetString, DerNull, DerSetOf):
             with pytest.raises(ValueError):
                 der_type(implicit=1, explicit=2)
+
+
+class TestErrorMessages:
+    def test_tags(self):
+        with pytest.raises(ValueError, match=r"tag 0x02 \(INTEGER\), expected 0x30 \(SEQUENCE\)"):
+            DerSequence().decode(b"\x02\x01\x00")
+        with pytest.raises(ValueError, match=r"tag 0xa1 \(\[1\]\), expected 0xa0 \(\[0\]\)"):
+            DerInteger(explicit=0).decode(b"\xa1\x03\x02\x01\x00")
+        with pytest.raises(
+            ValueError, match=r"internal DER tag 0x04 \(OCTET STRING\), expected 0x02 \(INTEGER\)"
+        ):
+            DerInteger(explicit=0).decode(b"\xa0\x03\x04\x01\x00")
+        with pytest.raises(ValueError, match=r"tag 0x41, expected"):
+            DerNull().decode(b"\x41\x00")
+
+    def test_nr_elements(self):
+        with pytest.raises(ValueError, match=r"members \(0\) in the sequence, expected 2$"):
+            DerSequence().decode(b"\x30\x00", nr_elements=2)
+        with pytest.raises(ValueError, match=r"members \(0\) in the sequence, expected one of 1, 3$"):
+            DerSequence().decode(b"\x30\x00", nr_elements=(3, 1))
