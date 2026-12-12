@@ -133,7 +133,7 @@ class TestExport:
                 pub_key.export_key(**kwargs)
 
         with pytest.raises(ValueError):
-            key.export_key(format="OpenSSH")
+            key.export_key(format="OpenSSH", passphrase="secret", protection="scryptAndAES256-GCM")
         with pytest.raises(ValueError):
             key.export_key(passphrase="")
         with pytest.raises(ValueError):
@@ -561,9 +561,7 @@ class TestOpenSSH:
     def test_export_errors(self):
         key = get_key(ParamSet.MLDSA44_ED25519_SHA512)
 
-        # No private keys, and no other parameter sets
-        with pytest.raises(ValueError):
-            key.export_key(format="OpenSSH")
+        # No other parameter sets
         for param_set in (ParamSet.MLDSA65_ED25519_SHA512, ParamSet.MLDSA87_ECDSA_P521_SHA512):
             with pytest.raises(ValueError):
                 get_key(param_set).public_key().export_key(format="OpenSSH")

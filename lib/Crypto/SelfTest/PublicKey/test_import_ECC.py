@@ -1744,9 +1744,11 @@ class TestExport_P256:
                 protection="PBKDF2WithHMAC-SHA1AndAES128-CBC",
             )
 
-        # No private keys with OpenSSH
+        # No other encryption scheme with OpenSSH
         with pytest.raises(ValueError):
-            self.ref_private.export_key(format="OpenSSH", passphrase="secret")
+            self.ref_private.export_key(
+                format="OpenSSH", passphrase="secret", protection="PBKDF2WithHMAC-SHA1AndAES128-CBC"
+            )
 
     def test_compressed_curve(self):
         # Compressed P-256 curve (Y-point is even)
@@ -2039,9 +2041,11 @@ class TestExport_P384:
                 protection="PBKDF2WithHMAC-SHA1AndAES128-CBC",
             )
 
-        # No private keys with OpenSSH
+        # No other encryption scheme with OpenSSH
         with pytest.raises(ValueError):
-            self.ref_private.export_key(format="OpenSSH", passphrase="secret")
+            self.ref_private.export_key(
+                format="OpenSSH", passphrase="secret", protection="PBKDF2WithHMAC-SHA1AndAES128-CBC"
+            )
 
     def test_compressed_curve(self):
         # Compressed P-384 curve (Y-point is even)
@@ -2346,9 +2350,11 @@ class TestExport_P521:
                 protection="PBKDF2WithHMAC-SHA1AndAES128-CBC",
             )
 
-        # No private keys with OpenSSH
+        # No other encryption scheme with OpenSSH
         with pytest.raises(ValueError):
-            self.ref_private.export_key(format="OpenSSH", passphrase="secret")
+            self.ref_private.export_key(
+                format="OpenSSH", passphrase="secret", protection="PBKDF2WithHMAC-SHA1AndAES128-CBC"
+            )
 
     def test_compressed_curve(self):
         # Compressed P-521 curve (Y-point is even)
@@ -2882,9 +2888,11 @@ class TestExport_Ed25519:
                 protection="PBKDF2WithHMAC-SHA1AndAES128-CBC",
             )
 
-        # No private keys with OpenSSH
+        # No other encryption scheme with OpenSSH
         with pytest.raises(ValueError):
-            self.ref_private.export_key(format="OpenSSH", passphrase="secret")
+            self.ref_private.export_key(
+                format="OpenSSH", passphrase="secret", protection="PBKDF2WithHMAC-SHA1AndAES128-CBC"
+            )
 
 
 class TestImport_Ed448:

@@ -31,8 +31,10 @@ New features
 * ``Crypto.Util.asn1``: ``DerOctetString``, ``DerNull`` and ``DerSetOf`` accept
   the ``implicit`` and ``explicit`` tags, like the other types.
 * OpenSSH keys of type ``ssh-mldsa44-ed25519`` (draft-ietf-sshm-composite-sigs) in
-  ``Crypto.PublicKey.Hybrid``: import of public keys, certificates and private keys (also encrypted),
-  and export of public keys.
+  ``Crypto.PublicKey.Hybrid``: import and export of public keys and private keys (also encrypted),
+  and import of certificates.
+* ``ECC``: ``export_key(format="OpenSSH")`` also exports private keys (P-256, P-384, P-521 and Ed25519),
+  in the clear or encrypted with a passphrase, in the same format as ``ssh-keygen``.
 
 Resolved issues
 ---------------

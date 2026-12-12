@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import binascii
 import struct
+from collections.abc import Mapping
 from typing import Optional
 
 from Crypto import (
@@ -17,6 +18,7 @@ from Crypto.Cipher import AES
 from Crypto.Hash import SHA512
 from Crypto.IO._PBES import _BCRYPT_ROUNDS, _DEFAULT_MAX_BCRYPT_ROUNDS, PbesError, _check_iteration_count
 from Crypto.Protocol.KDF import _bcrypt_hash2
+from Crypto.Util._typing import RNG
 from Crypto.Util.strxor import strxor
 
 
@@ -325,3 +327,100 @@ def decode_openssh_public(encoded: bytes, nr_fields: int) -> tuple[str, list[byt
     if data:
         raise ValueError("Invalid OpenSSH public key: too much data")
     return key_type.decode("latin-1"), fields
+
+
+# The bcrypt_pbkdf rounds of an encrypted private key: the default and
+# the maximum of ssh-keygen (DEFAULT_ROUNDS and MAX_KDF_ROUNDS in sshkey.c)
+_DEFAULT_EXPORT_ROUNDS = 32
+_MAX_EXPORT_ROUNDS = 1 << 20
+
+
+def mpint_bytes(value: int) -> bytes:
+    """The content of an SSH mpint (RFC 4251, Section 5) for a non-negative
+    integer: big endian, minimal, with a leading zero byte if the top bit is set."""
+
+    if value < 0:
+        raise ValueError("Negative mpint")
+    return value.to_bytes((value.bit_length() + 8) // 8, "big") if value else b""
+
+
+def openssh_private_rounds(
+    passphrase: Optional[bytes], protection: Optional[str], prot_params: Optional[Mapping[str, object]]
+) -> int:
+    """Check the encryption parameters for a private key in the OpenSSH format,
+    and return the bcrypt_pbkdf rounds (0 for a key in the clear)."""
+
+    if protection is not None:
+        raise ValueError(
+            "The 'OpenSSH' format has a single encryption scheme (bcrypt_pbkdf and aes256-ctr): "
+            "'protection' must not be set"
+        )
+    if passphrase is None:
+        if prot_params is not None:
+            raise ValueError("'prot_params' requires a passphrase")
+        return 0
+    if not passphrase:
+        raise ValueError("Empty passphrase")
+
+    params = dict(prot_params or {})
+    rounds = params.pop("iteration_count", _DEFAULT_EXPORT_ROUNDS)
+    if params:
+        raise ValueError("Unknown parameters for the 'OpenSSH' format: %s" % ", ".join(sorted(params)))
+    if not isinstance(rounds, int) or not 1 <= rounds <= _MAX_EXPORT_ROUNDS:
+        raise ValueError(
+            "The bcrypt_pbkdf rounds ('iteration_count') must be between 1 and %d" % _MAX_EXPORT_ROUNDS
+        )
+    return rounds
+
+
+def encode_openssh_private(
+    key_type: str,
+    public_fields: list[bytes],
+    private_fields: list[bytes],
+    passphrase: Optional[bytes],
+    rounds: int,
+    randfunc: RNG,
+) -> str:
+    """A private key in the OpenSSH format (PROTOCOL.key in OpenSSH), as written by ssh-keygen:
+    in the clear if ``passphrase`` is ``None``, otherwise encrypted with
+    aes256-ctr and a key from bcrypt_pbkdf (``rounds``). The comment is empty.
+
+    ``public_fields`` and ``private_fields`` are the fields after the key type,
+    in the public key blob and in the private key."""
+
+    def strings(values: list[bytes]) -> bytes:
+        return b"".join(struct.pack(">I", len(x)) + x for x in values)
+
+    name = key_type.encode("ascii")
+
+    # Two copies of a random value (to detect a wrong passphrase), the key, the comment
+    check = randfunc(4)
+    payload = check + check + strings([name] + private_fields + [b""])
+
+    if passphrase is None:
+        ciphername, kdfname, kdfoptions, block_size = b"none", b"none", b"", 8
+    else:
+        salt = randfunc(16)
+        ciphername, kdfname, block_size = b"aes256-ctr", b"bcrypt", 16
+        kdfoptions = strings([salt]) + struct.pack(">I", rounds)
+
+    # Padding with the bytes 1, 2, 3, ... up to a multiple of the block size
+    payload += bytes(range(1, 1 + (-len(payload) % block_size)))
+
+    if passphrase is not None:
+        result = _bcrypt_pbkdf(passphrase, salt, rounds)
+        cipher = AES.new(result[:32], AES.MODE_CTR, nonce=b"", initial_value=result[32:48])
+        payload = cipher.encrypt(payload)
+
+    blob = (
+        b"openssh-key-v1\x00"
+        + strings([ciphername, kdfname, kdfoptions])
+        + struct.pack(">I", 1)
+        + strings([strings([name] + public_fields), payload])
+    )
+
+    b64 = binascii.b2a_base64(blob, newline=False).decode("ascii")
+    lines = [b64[i : i + 70] for i in range(0, len(b64), 70)]
+    return "\n".join(
+        ["-----BEGIN OPENSSH PRIVATE KEY-----"] + lines + ["-----END OPENSSH PRIVATE KEY-----", ""]
+    )

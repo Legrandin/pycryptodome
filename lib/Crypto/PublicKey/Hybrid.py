@@ -844,19 +844,23 @@ class HybridKey:
             - ``'PEM'``: textual encoding of `RFC 7468`_, as a string,
               with the label ``PUBLIC KEY``, ``PRIVATE KEY`` or
               ``ENCRYPTED PRIVATE KEY``.
-            - ``'OpenSSH'``: (*public keys of* ``MLDSA44_ED25519_SHA512`` *only*)
-              an OpenSSH public key line of type ``ssh-mldsa44-ed25519``
-              (`draft-ietf-sshm-composite-sigs`_), as a string.
+            - ``'OpenSSH'``: (``MLDSA44_ED25519_SHA512`` *only*)
+              a key of type ``ssh-mldsa44-ed25519`` (`draft-ietf-sshm-composite-sigs`_),
+              as a string: a public key line (like ``~/.ssh/id_mldsa44_ed25519.pub``),
+              or a private key (like ``~/.ssh/id_mldsa44_ed25519``, as written
+              by ``ssh-keygen``) with an empty comment.
 
           passphrase (bytes or string):
             (*Private keys only*) The passphrase to protect the private key
-            with PBES2 (`PKCS#8`_ ``EncryptedPrivateKeyInfo``).
+            with PBES2 (`PKCS#8`_ ``EncryptedPrivateKeyInfo``), or with
+            bcrypt_pbkdf and AES-256 in CTR mode (``'OpenSSH'``).
 
           protection (string):
             (*Private keys only*) The encryption scheme, when ``passphrase`` is set.
             For all possible protection schemes,
             refer to :ref:`the encryption parameters of PKCS#8<enc_params>`.
             The default is ``'PBKDF2WithHMAC-SHA256AndAES256-CBC'``.
+            It must not be set with ``'OpenSSH'``.
 
           prot_params (dict):
             (*Private keys only*) The parameters to derive the encryption key
@@ -865,10 +869,13 @@ class HybridKey:
             refer to :ref:`the encryption parameters of PKCS#8<enc_params>`.
             The defaults meet the OWASP recommendations (with the default
             ``protection``): there is no need to set them.
+            With ``'OpenSSH'``, the only parameter is ``iteration_count``,
+            the bcrypt_pbkdf rounds (default: 32, like ``ssh-keygen``).
 
           randfunc (callable):
             (*Private keys only*) The RNG for the salt and the IV of the
-            encryption. If ``None``, :func:`Crypto.Random.get_random_bytes` is used.
+            encryption (and, with ``'OpenSSH'``, the check value).
+            If ``None``, :func:`Crypto.Random.get_random_bytes` is used.
 
           threads (integer):
             (*Private keys only*)
@@ -883,8 +890,7 @@ class HybridKey:
             exported in the clear!
 
         Returns:
-            ``bytes`` (for ``'DER'``), a multi-line string (for ``'PEM'``),
-            or a string with one line (for ``'OpenSSH'``)
+            ``bytes`` (for ``'DER'``), or a string (for ``'PEM'`` and ``'OpenSSH'``)
             with the encoded key.
 
         .. _`RFC 10073`: https://www.rfc-editor.org/rfc/rfc10073.html
@@ -897,6 +903,10 @@ class HybridKey:
 
         if self._is_kem():
             raise ValueError("A hybrid KEM key has no standard encoding: store its 'sk' or its 'pk'")
+        if format == "OpenSSH" and self.has_private():
+            if passphrase is not None:
+                passphrase = tobytes(passphrase)
+            return self._export_openssh_private(passphrase, protection, prot_params, randfunc)
         if format == "OpenSSH" and (
             passphrase is not None
             or protection is not None
@@ -904,7 +914,7 @@ class HybridKey:
             or randfunc is not None
             or threads != 1
         ):
-            raise ValueError("The 'OpenSSH' format has no parameters (only public keys can be exported)")
+            raise ValueError("A public key in the 'OpenSSH' format has no parameters")
         if format == "OpenSSH":
             return self._export_openssh()
         if format not in ("DER", "PEM"):
@@ -929,16 +939,34 @@ class HybridKey:
             label = "PRIVATE KEY"
         return PEM.encode(der, label) + "\n"
 
+    def _openssh_type(self) -> str:
+        for key_type, param_set in _openssh_types.items():
+            if param_set == self.param_set:
+                return key_type
+        raise ValueError("There is no OpenSSH key type for %s" % self.param_set.value)
+
     def _export_openssh(self) -> str:
         from Crypto.PublicKey._openssh import encode_openssh_public
 
-        if self.has_private():
-            raise ValueError("Private keys cannot be exported in the 'OpenSSH' format")
-        for key_type, param_set in _openssh_types.items():
-            if param_set == self.param_set:
-                # string key_type, string composite public key (Section 4.1.3)
-                return encode_openssh_public(key_type, [self._pk])
-        raise ValueError("There is no OpenSSH key type for %s" % self.param_set.value)
+        # string key_type, string composite public key (Section 4.1.3)
+        return encode_openssh_public(self._openssh_type(), [self._pk])
+
+    def _export_openssh_private(
+        self,
+        passphrase: Optional[bytes],
+        protection: Optional[str],
+        prot_params: Optional[ProtParams],
+        randfunc: Optional[RNG],
+    ) -> str:
+        from Crypto.PublicKey._openssh import encode_openssh_private, openssh_private_rounds
+
+        key_type = self._openssh_type()
+        rounds = openssh_private_rounds(passphrase, protection, prot_params)
+        if randfunc is None:
+            randfunc = get_random_bytes
+        # The composite public key, then the composite private key (Section 4.1.4):
+        # the ML-DSA seed and the Ed25519 seed, the same as sk
+        return encode_openssh_private(key_type, [self._pk], [self._pk, self.sk], passphrase, rounds, randfunc)
 
     def _export_der(
         self,
