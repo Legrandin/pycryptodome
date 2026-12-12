@@ -3,6 +3,10 @@ from __future__ import annotations
 # Python 3.15+ imports these modules on first use (PEP 810); earlier versions ignore this
 __lazy_modules__ = [
     "Crypto.Cipher",
+    "Crypto.Protocol.DH",
+    "Crypto.Protocol.KDF",
+    "Crypto.PublicKey",
+    "Crypto.PublicKey.ECC",
 ]
 
 import struct
@@ -24,6 +28,9 @@ from .KDF import _HKDF_expand, _HKDF_extract
 if TYPE_CHECKING:
     from Crypto.Cipher._mode_gcm import GcmMode
     from Crypto.Cipher.ChaCha20_Poly1305 import ChaCha20Poly1305Cipher
+
+    # The keys that HPKE can use
+    KemKey = Union[EccKey, MLKEMKey, HybridKey]
 
 
 class MODE(IntEnum):
@@ -60,9 +67,6 @@ class DeserializeError(ValueError):
 class MessageLimitReachedError(ValueError):
     pass
 
-
-# The keys that HPKE can use
-KemKey = Union[EccKey, MLKEMKey, HybridKey]
 
 # CURVE to (KEM ID, KDF ID, HASH)
 _Curve_Config = {
