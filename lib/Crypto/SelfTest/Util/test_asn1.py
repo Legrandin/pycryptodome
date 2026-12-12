@@ -7,7 +7,7 @@
 """Self-tests for Crypto.Util.asn1"""
 
 import random
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -23,6 +23,9 @@ from Crypto.Util.asn1 import (
     DerSequence,
     DerSetOf,
 )
+
+if TYPE_CHECKING:
+    from typing_extensions import assert_type
 
 
 class TestDerObject:
@@ -1306,14 +1309,38 @@ class TestDecodeItem:
 
     def test_decode_items(self):
         seq = DerSequence().decode(bytes.fromhex("300a06032a03040303000102"))
-        oid, bits = seq.decode_items(DerObjectId, DerBitString)
+        values = seq.decode_items(DerObjectId, DerBitString)
+        assert values == ("1.2.3.4", b"\x01\x02")
+        oid, bits = values
         assert (oid, bits) == ("1.2.3.4", b"\x01\x02")
+        # More than 6 items
+        seven = DerSequence([DerNull()] * 7)
+        assert seven.decode_items(*[DerNull] * 7) == (None,) * 7
         with pytest.raises(ValueError, match="expected 3"):
             seq.decode_items(DerObjectId, DerBitString, DerNull)
         with pytest.raises(ValueError):
             seq.decode_items(DerObjectId)
         with pytest.raises(ValueError):
             seq.decode_items(DerBitString, DerObjectId)
+
+    def test_static_types(self) -> None:
+        """The type checkers know the type of each value (checked by mypy)"""
+        seq = DerSequence().decode(ITEMS_DER)
+        six = DerSequence(seq[:6])
+        if TYPE_CHECKING:
+            assert_type(seq.decode_item(0, DerObjectId), str)
+            assert_type(seq.decode_item(1, DerBitString), bytes)
+            assert_type(seq.decode_item(2, DerInteger, explicit=0), int)
+            assert_type(seq.decode_item(3, DerOctetString), bytes)
+            assert_type(seq.decode_item(4, DerNull), None)
+            assert_type(seq.decode_item(5, DerSequence, nr_elements=1), DerSequence)
+            assert_type(seq.decode_item(6, DerSetOf), DerSetOf)
+            assert_type(seq.decode_item(7, DerBoolean), bool)
+            assert_type(
+                six.decode_items(DerObjectId, DerBitString, DerInteger, DerOctetString, DerNull, DerSequence),
+                tuple[str, bytes, int, bytes, None, DerSequence],
+            )
+            assert_type(seq.decode_items(*[DerNull] * 10), tuple[Any, ...])
 
     @pytest.mark.parametrize(
         "call",
