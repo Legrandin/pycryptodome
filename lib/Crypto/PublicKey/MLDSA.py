@@ -644,12 +644,12 @@ def _import_subject_public_key_info(encoded: bytes) -> MLDSAKey:
     #   algorithm         AlgorithmIdentifier,
     #   subjectPublicKey  BIT STRING }
     spki = DerSequence().decode(encoded, nr_elements=2, strict=True)
-    algo = DerSequence().decode(spki[0], nr_elements=(1, 2), strict=True)
-    param_set = _param_set_from_oid(DerObjectId().decode(algo[0], strict=True).value)
+    algo = spki.decode_item(0, DerSequence, nr_elements=(1, 2))
+    param_set = _param_set_from_oid(algo.decode_item(0, DerObjectId))
     # The parameters must be absent (RFC 9881, Section 2), but we also accept NULL
     if len(algo) != 1 and algo[1] != b"\x05\x00":  # DER NULL
         raise ValueError("The parameters of an ML-DSA AlgorithmIdentifier must be absent")
-    pk = DerBitString().decode(spki[1], strict=True).value
+    pk = spki.decode_item(1, DerBitString)
     return MLDSAKey(param_set=param_set, pk=pk)
 
 
@@ -702,10 +702,8 @@ def _decode_private_key_choice(private_key: bytes) -> tuple[Optional[bytes], Opt
         pass
     try:
         both = DerSequence().decode(private_key, nr_elements=2, strict=True)
-        seed = DerOctetString().decode(both[0], strict=True).payload
-        sk = DerOctetString().decode(both[1], strict=True).payload
-        return seed, sk
-    except (ValueError, TypeError):
+        return both.decode_items(DerOctetString, DerOctetString)
+    except ValueError:
         pass
     raise ValueError("Invalid ML-DSA private key: unknown format")
 
