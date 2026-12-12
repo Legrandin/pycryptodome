@@ -22,7 +22,7 @@ from Crypto.Util._raw_api import (
     load_pycryptodome_raw_lib,
 )
 from Crypto.Util._typing import RNG, Buffer, Message
-from Crypto.Util.asn1 import DerBitString, DerInteger, DerNull, DerObjectId, DerOctetString, DerSequence
+from Crypto.Util.asn1 import DerBitString, DerInteger, DerObjectId, DerOctetString, DerSequence
 
 if TYPE_CHECKING:
     from Crypto.IO._PBES import ProtParams
@@ -647,7 +647,7 @@ def _import_subject_public_key_info(encoded: bytes) -> MLDSAKey:
     algo = DerSequence().decode(spki[0], nr_elements=(1, 2), strict=True)
     param_set = _param_set_from_oid(DerObjectId().decode(algo[0], strict=True).value)
     # The parameters must be absent (RFC 9881, Section 2), but we also accept NULL
-    if len(algo) != 1 and algo[1] != DerNull().encode():
+    if len(algo) != 1 and algo[1] != b"\x05\x00":  # DER NULL
         raise ValueError("The parameters of an ML-DSA AlgorithmIdentifier must be absent")
     pk = DerBitString().decode(spki[1], strict=True).value
     return MLDSAKey(param_set=param_set, pk=pk)
