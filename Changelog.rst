@@ -28,6 +28,10 @@ Resolved issues
   verifying with a hash that has no ASN.1 OID.
 * GH#983: The DER decoder raises ``ValueError`` (instead of ``IndexError``) for an indefinite length.
   Thanks to chenyangsu.
+* ``Crypto.Util.asn1`` raises only ``ValueError`` for invalid values, also when encoding
+  (instead of ``AttributeError``, ``TypeError`` or ``IndexError``).
+  ``DerInteger`` no longer accepts floats or strings, and the decoder rejects high tag numbers.
+  ``DerSetOf.add()`` checks the type of a DER object from its own tag (not the tag of the SET OF).
 * GH#984: ``DerObjectId.encode()`` raises ``ValueError`` for an OID with a negative component
   (instead of looping forever, or encoding a different OID). Thanks to amirulian.
   It also rejects components that are not plain ASCII digits, such as ``+3``, ``2_0``, spaces.

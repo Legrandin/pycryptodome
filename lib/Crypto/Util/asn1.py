@@ -21,9 +21,10 @@
 
 from __future__ import annotations
 
+import operator
 import struct
 from collections.abc import Iterable, Iterator, Sequence
-from typing import Any, Optional, TypeVar, Union, cast
+from typing import Any, Optional, TypeVar, Union
 
 from Crypto.Util.number import bytes_to_long, long_to_bytes
 
@@ -53,13 +54,29 @@ __all__ = [
 # - https://misc.daniel-marschall.de/asn.1/oid-converter/online.php
 
 
-def _is_number(x, only_non_negative=False):
-    test = 0
+def _as_int(x: Any) -> Optional[int]:
+    """Return *x* as a Python integer, or None if it is not an integer.
+
+    Integers are the objects with ``__index__`` (like :class:`Crypto.Math.Numbers.Integer`),
+    but not floats or strings."""
     try:
-        test = x + test
+        return operator.index(x)
     except TypeError:
-        return False
-    return not only_non_negative or x >= 0
+        return None
+
+
+def _is_number(x: Any, only_non_negative: bool = False) -> bool:
+    value = _as_int(x)
+    return value is not None and (not only_non_negative or value >= 0)
+
+
+def _as_bytes(data: Any, what: str) -> bytes:
+    """Return the bytes-like *data* as bytes, or raise ValueError"""
+    if isinstance(data, bytes):
+        return data
+    if isinstance(data, (bytearray, memoryview)):
+        return bytes(data)
+    raise ValueError("%s must be a byte string, not %s" % (what, type(data).__name__))
 
 
 class BytesIO_EOF:
@@ -69,13 +86,12 @@ class BytesIO_EOF:
     def __init__(self, initial_bytes: bytes) -> None:
         self._buffer = initial_bytes
         self._index = 0
-        self._bookmark: Optional[int] = None
+        self._bookmark = 0
 
     def set_bookmark(self) -> None:
         self._bookmark = self._index
 
     def data_since_bookmark(self) -> bytes:
-        assert self._bookmark is not None
         return self._buffer[self._bookmark : self._index]
 
     def remaining_data(self) -> int:
@@ -171,13 +187,12 @@ class DerObject:
         """
 
         self._tag_octet: Optional[int]
+        self.payload = payload
         if asn1Id is None:
             # The tag octet will be read in with ``decode``
             self._tag_octet = None
             return
         asn1Id = self._convertTag(asn1Id)
-
-        self.payload = payload
 
         # In a BER/DER identifier octet:
         # * bits 4-0 contain the tag value
@@ -231,11 +246,19 @@ class DerObject:
         return bytes([length])
 
     def encode(self) -> bytes:
-        """Return this DER element, fully encoded as a binary byte string."""
+        """Return this DER element, fully encoded as a binary byte string.
+
+        Raises:
+          ValueError: if the tag is not known, or the payload is not a byte string.
+        """
+
+        if self._tag_octet is None:
+            raise ValueError("The DER tag is not known")
 
         # Concatenate identifier octets, length octets,
         # and contents octets
 
+        self.payload = _as_bytes(self.payload, "The payload")
         output_payload = self.payload
 
         # In case of an EXTERNAL tag, first encode the inner
@@ -245,7 +268,6 @@ class DerObject:
                 bytes([self._inner_tag_octet]) + self._definite_form(len(self.payload)) + self.payload
             )
 
-        assert self._tag_octet is not None
         return bytes([self._tag_octet]) + self._definite_form(len(output_payload)) + output_payload
 
     def _decodeLen(self, s: BytesIO_EOF) -> int:
@@ -292,6 +314,9 @@ class DerObject:
         """Decode a complete DER element from a file."""
 
         idOctet = s.read_byte()
+        # X.690, 8.1.2.4: the tag number is in the following octets
+        if idOctet & 0x1F == 0x1F:
+            raise ValueError("Unsupported DER tag: high tag number")
         if self._tag_octet is not None:
             if idOctet != self._tag_octet:
                 raise ValueError("Unexpected DER tag")
@@ -365,10 +390,18 @@ class DerInteger(DerObject):
 
     def encode(self) -> bytes:
         """Return the DER INTEGER, fully encoded as a
-        binary string."""
+        binary string.
+
+        Raises:
+          ValueError: if the value is not an integer.
+        """
 
         # The shortest two's complement encoding (at least one byte)
-        number = int(self.value)
+        number = _as_int(self.value)
+        if number is None:
+            raise ValueError(
+                "The value of a DER INTEGER must be an integer, not %s" % type(self.value).__name__
+            )
         magnitude = number if number >= 0 else ~number
         self.payload = number.to_bytes(magnitude.bit_length() // 8 + 1, "big", signed=True)
         return DerObject.encode(self)
@@ -570,7 +603,10 @@ class DerSequence(DerObject):
         elif isinstance(startSeq, list):
             self._seq = startSeq
         else:
-            self._seq = list(startSeq)
+            try:
+                self._seq = list(startSeq)
+            except TypeError:
+                raise ValueError("The initial sequence is not iterable") from None
 
     # A few methods to make it behave like a python sequence
 
@@ -670,17 +706,22 @@ class DerSequence(DerObject):
         binary string.
 
         Raises:
-          ValueError: if some elements in the sequence are neither integers
-                      nor byte strings.
+          ValueError: if some elements in the sequence are neither integers,
+                      byte strings nor objects with an ``encode()`` method
+                      that returns a byte string.
         """
-        self.payload = b""
+        encoded = []
         for item in self._seq:
-            if isinstance(item, bytes):
-                self.payload += item
+            if isinstance(item, (bytes, bytearray, memoryview)):
+                encoded.append(bytes(item))
             elif _is_number(item):
-                self.payload += DerInteger(item).encode()
+                encoded.append(DerInteger(item).encode())
+            elif hasattr(item, "encode") and not isinstance(item, str):
+                # A DER object, or any object that encodes itself
+                encoded.append(_as_bytes(item.encode(), "The encoding of %r" % (item,)))
             else:
-                self.payload += item.encode()
+                raise ValueError("Item %r is not a DER element" % (item,))
+        self.payload = b"".join(encoded)
         return DerObject.encode(self)
 
     def decode(
@@ -710,7 +751,16 @@ class DerSequence(DerObject):
         element is not decoded. Its validity is not checked.
         """
 
-        self._nr_elements = nr_elements
+        self._nr_elements: Optional[Union[int, frozenset[int]]]
+        if nr_elements is None or isinstance(nr_elements, int):
+            self._nr_elements = nr_elements
+        else:
+            try:
+                self._nr_elements = frozenset(nr_elements)
+            except TypeError:
+                raise ValueError("nr_elements must be an integer or a collection of integers") from None
+            if not all(isinstance(x, int) for x in self._nr_elements):
+                raise ValueError("nr_elements must be an integer or a collection of integers")
         result = DerObject.decode(self, der_encoded, strict=strict)
 
         if only_ints_expected and not self.hasOnlyInts():
@@ -875,7 +925,14 @@ class DerObjectId(DerObject):
 
     def encode(self) -> bytes:
         """Return the DER OBJECT ID, fully encoded as a
-        binary string."""
+        binary string.
+
+        Raises:
+          ValueError: if the value is not a valid Object Identifier string.
+        """
+
+        if not isinstance(self.value, str):
+            raise ValueError("The Object Identifier must be a string, not %s" % type(self.value).__name__)
 
         # Only ASCII digits: int() would also accept a sign, spaces,
         # underscores and non-ASCII digits
@@ -1024,10 +1081,14 @@ class DerBitString(DerObject):
 
     def encode(self) -> bytes:
         """Return the DER BIT STRING, fully encoded as a
-        byte string."""
+        byte string.
+
+        Raises:
+          ValueError: if the value is not a byte string.
+        """
 
         # Add padding count byte
-        self.payload = b"\x00" + self.value
+        self.payload = b"\x00" + _as_bytes(self.value, "The value of a DER BIT STRING")
         return DerObject.encode(self)
 
     def decode(self, der_encoded: bytes, strict: bool = False) -> DerBitString:
@@ -1107,8 +1168,12 @@ class DerSetOf(DerObject):
         # same leading octet)
         self._elemOctet: Optional[int] = None
 
-        if startSet:
-            for e in startSet:
+        if startSet is not None:
+            try:
+                elements = list(startSet)
+            except TypeError:
+                raise ValueError("The initial set is not iterable") from None
+            for e in elements:
                 self.add(e)
 
     def __getitem__(self, n: int) -> DerSetElement:
@@ -1127,15 +1192,25 @@ class DerSetOf(DerObject):
             elem (byte string or integer):
               An element of the same type of objects already in the set.
               It can be an integer or a DER encoded object.
+
+        Raises:
+            ValueError: if the element is not valid, or of another type.
         """
 
         eo: Optional[int]
-        if _is_number(elem):
-            eo = 0x02
+        if isinstance(elem, (bytes, bytearray, memoryview)):
+            elem = bytes(elem)
+            if not elem:
+                raise ValueError("An empty byte string is not a DER element")
+            eo = elem[0]
         elif isinstance(elem, DerObject):
-            eo = self._tag_octet
+            eo = elem._tag_octet
+            if eo is None:
+                raise ValueError("The DER tag of the element is not known")
+        elif _is_number(elem):
+            eo = 0x02
         else:
-            eo = cast(bytes, elem)[0]
+            raise ValueError("Element %r is not a DER element" % (elem,))
 
         if self._elemOctet != eo:
             if self._elemOctet is not None:
@@ -1204,12 +1279,12 @@ class DerSetOf(DerObject):
         # Elements in the set must be ordered in lexicographic order
         ordered = []
         for item in self._seq:
-            if _is_number(item):
-                bys = DerInteger(item).encode()
+            if isinstance(item, bytes):
+                bys = item
             elif isinstance(item, DerObject):
                 bys = item.encode()
             else:
-                bys = item
+                bys = DerInteger(item).encode()
             ordered.append(bys)
         ordered.sort()
         self.payload = b"".join(ordered)
