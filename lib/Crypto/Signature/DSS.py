@@ -147,7 +147,7 @@ class DssSigScheme:
         else:
             try:
                 der_seq = DerSequence().decode(signature, strict=True)
-            except (ValueError, IndexError):
+            except ValueError:
                 raise ValueError("The signature is not authentic (DER)")
             if len(der_seq) != 2 or not der_seq.hasOnlyInts():
                 raise ValueError("The signature is not authentic (DER content)")

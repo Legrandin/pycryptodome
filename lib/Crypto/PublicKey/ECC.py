@@ -940,14 +940,14 @@ def _import_rfc5915_der(
     if ec_private_key[0] != 1:
         raise ValueError("Incorrect ECC private key version")
 
-    scalar_bytes = DerOctetString().decode(ec_private_key[1]).payload
+    scalar_bytes = ec_private_key.decode_item(1, DerOctetString)
 
     next_element = 2
 
     # Try to decode 'parameters'
     if next_element < len(ec_private_key):
         try:
-            parameters = DerObjectId(explicit=0).decode(ec_private_key[next_element]).value
+            parameters = ec_private_key.decode_item(next_element, DerObjectId, explicit=0)
             if curve_oid is not None and parameters != curve_oid:
                 raise ValueError("Curve mismatch")
             curve_oid = parameters
@@ -972,7 +972,7 @@ def _import_rfc5915_der(
     point_x = point_y = None
     if next_element < len(ec_private_key):
         try:
-            public_key_enc = DerBitString(explicit=1).decode(ec_private_key[next_element]).value
+            public_key_enc = ec_private_key.decode_item(next_element, DerBitString, explicit=1)
             public_key = _import_public_der(public_key_enc, curve_oid=curve_oid)
             point_x = public_key.pointQ.x
             point_y = public_key.pointQ.y

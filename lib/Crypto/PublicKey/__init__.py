@@ -17,7 +17,7 @@
 # SOFTWARE.
 # ===================================================================
 
-from Crypto.Util.asn1 import DerBitString, DerInteger, DerNull, DerObjectId, DerSequence
+from Crypto.Util.asn1 import DerBitString, DerInteger, DerObjectId, DerSequence
 
 
 def _expand_subject_public_key_info(encoded):
@@ -42,20 +42,14 @@ def _expand_subject_public_key_info(encoded):
     #
 
     spki = DerSequence().decode(encoded, nr_elements=2)
-    algo = DerSequence().decode(spki[0], nr_elements=(1, 2))
-    algo_oid = DerObjectId().decode(algo[0])
-    spk = DerBitString().decode(spki[1]).value
+    algo = spki.decode_item(0, DerSequence, nr_elements=(1, 2))
+    algo_oid = algo.decode_item(0, DerObjectId)
+    spk = spki.decode_item(1, DerBitString)
 
-    if len(algo) == 1:
-        algo_params = None
-    else:
-        try:
-            DerNull().decode(algo[1])
-            algo_params = None
-        except Exception:
-            algo_params = algo[1]
+    # NULL parameters are treated as absent
+    algo_params = None if len(algo) == 1 or algo[1] == b"\x05\x00" else algo[1]  # DER NULL
 
-    return algo_oid.value, spk, algo_params
+    return algo_oid, spk, algo_params
 
 
 def _create_subject_public_key_info(algo_oid, public_key, params):
@@ -72,15 +66,13 @@ def _extract_subject_public_key_info(x509_certificate):
     """Extract subjectPublicKeyInfo from a DER X.509 certificate."""
 
     certificate = DerSequence().decode(x509_certificate, nr_elements=3)
-    tbs_certificate = DerSequence().decode(certificate[0], nr_elements=range(6, 11))
+    tbs_certificate = certificate.decode_item(0, DerSequence, nr_elements=range(6, 11))
 
-    index = 5
-    try:
-        tbs_certificate[0] + 1
-        # Version not present
-        version = 1
-    except TypeError:
-        version = DerInteger(explicit=0).decode(tbs_certificate[0]).value
+    if isinstance(tbs_certificate[0], int):
+        # The first item is the serial number: version 1, without the version
+        index = 5
+    else:
+        version = tbs_certificate.decode_item(0, DerInteger, explicit=0)
         if version not in (2, 3):
             raise ValueError("Incorrect X.509 certificate version")
         index = 6
