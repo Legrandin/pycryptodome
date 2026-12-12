@@ -3,6 +3,13 @@
 
 Useful modules that don't belong in any other package.
 
+* :doc:`asn1` (ASN.1 DER encoding and decoding)
+* `Crypto.Util.Padding module`_
+* `Crypto.Util.RFC1751 module`_
+* `Crypto.Util.strxor module`_
+* `Crypto.Util.Counter module`_
+* `Crypto.Util.number module`_
+
 .. toctree::
     :hidden:
     
