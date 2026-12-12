@@ -333,6 +333,14 @@ class TestRFC10073Vectors:
         signature = composite.new(key, "rfc10073", context=ctx).sign(m)
         composite.new(pub_key, "rfc10073", context=ctx).verify(m, signature)
 
+        # The ML-DSA signatures of the vectors are randomized, but RSASSA-PKCS1-v1_5
+        # and EdDSA are deterministic: our traditional signature must be the same
+        if "-PKCS15-" in name or "-Ed" in name:
+            sig_len_pq = MLDSA._sizes[Hybrid._sig_configs[param_set].pq].sig_len
+            for context, expected in ((b"", test["s"]), (ctx, test["sWithContext"])):
+                signature = composite.new(key, "rfc10073", context=context).sign(m)
+                assert signature[sig_len_pq:] == expected[sig_len_pq:]
+
     @pytest.mark.parametrize("test", _tests)
     def test_certificate(self, test):
         """The certificates are self-signed with the composite signature"""
@@ -348,3 +356,62 @@ class TestRFC10073Vectors:
         pub_key = Hybrid.import_key(test["x5c"])
         signature = DerBitString().decode(signature_value).value
         composite.new(pub_key, "rfc10073").verify(tbs_certificate, signature)
+
+
+# The artifacts of other implementations (IETF Hackathon), see README.txt
+HACKATHON_PROVIDERS = ("bc", "openssl", "cryptonext")
+ENTRUST_PKIHUB_ECDSA = [ps for ps in OIDS if ps.value.split("-")[1] == "ECDSA"]
+
+
+def _hackathon_file(name):
+    if not test_vectors_available:
+        return None
+    path = os.path.join(
+        os.path.dirname(pycryptodome_test_vectors.__file__), "PublicKey", "Hybrid", "hackathon", name
+    )
+    if not os.path.exists(path):
+        return None
+    with open(path, "rb") as file_in:
+        return file_in.read()
+
+
+def _hackathon_or_skip(name):
+    data = _hackathon_file(name)
+    if data is None:
+        warn_skipped_tests("Skipping the IETF Hackathon artifacts of RFC 10073")
+        pytest.skip("Missing hackathon/" + name)
+    return data
+
+
+class TestHackathonArtifacts:
+    """Certificates and private keys made by other implementations"""
+
+    @pytest.mark.parametrize("provider", HACKATHON_PROVIDERS)
+    @pytest.mark.parametrize("param_set", list(OIDS), ids=lambda ps: ps.value)
+    def test_artifacts(self, provider, param_set):
+        cert_der = _hackathon_or_skip("%s_%s_ta.der" % (provider, param_set.value))
+        priv_der = _hackathon_or_skip("%s_%s_priv.der" % (provider, param_set.value))
+
+        # The certificate is self-signed with the composite signature
+        pub_key = Hybrid.import_key(cert_der)
+        assert pub_key.param_set is param_set
+        cert = DerSequence().decode(cert_der, nr_elements=3)
+        signature = DerBitString().decode(cert[2]).value
+        composite.new(pub_key, "rfc10073").verify(cert[0], signature)
+
+        # The private key matches the certificate, and our encoding is the same
+        key = Hybrid.import_key(priv_der)
+        assert key.param_set is param_set
+        assert key.public_key() == pub_key
+        assert key.export_key() == priv_der
+
+        signature = composite.new(key, "rfc10073").sign(b"message")
+        composite.new(pub_key, "rfc10073").verify(b"message", signature)
+
+    @pytest.mark.parametrize("param_set", ENTRUST_PKIHUB_ECDSA, ids=lambda ps: ps.value)
+    def test_ecdsa_with_public_key(self, param_set):
+        """An ECPrivateKey with the publicKey field is not valid (RFC 10073, Section 4.2)"""
+
+        priv_der = _hackathon_or_skip("entrust-pkihub_%s_priv.der" % param_set.value)
+        with pytest.raises(ValueError, match="canonical"):
+            Hybrid.import_key(priv_der)
