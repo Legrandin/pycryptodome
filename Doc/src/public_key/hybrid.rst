@@ -139,10 +139,14 @@ OpenSSH 10.6 and later support the key type ``ssh-mldsa44-ed25519``
 (`draft-ietf-sshm-composite-sigs`_), which is ``Hybrid.MLDSA44_ED25519_SHA512``.
 :func:`import_key` reads its keys as written by ``ssh-keygen``:
 public key lines, certificates (only the public key is used) and private keys,
-also encrypted. Public keys can be exported with ``format="OpenSSH"``::
+also encrypted. :meth:`HybridKey.export_key` writes public key lines and private keys
+with ``format="OpenSSH"``::
 
     key = Hybrid.import_key(open("id_mldsa44_ed25519").read(), "passphrase")
     line = key.public_key().export_key(format="OpenSSH")
+
+    new_key = Hybrid.generate(param_set=Hybrid.MLDSA44_ED25519_SHA512)
+    private = new_key.export_key(format="OpenSSH", passphrase="passphrase")
 
 An SSH signature of type ``ssh-mldsa44-ed25519`` is a composite signature
 with an empty context (:mod:`Crypto.Signature.composite`).
