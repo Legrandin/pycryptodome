@@ -52,6 +52,11 @@ The public key is the ML-KEM public key, followed by the ECDH public key
 
 To encrypt data with these keys, use :ref:`HPKE <hpke_pq>` (:mod:`Crypto.Protocol.HPKE`).
 
+.. note::
+    The composite ML-KEM keys of `draft-ietf-lamps-pq-composite-kem`_ (for X.509 and CMS)
+    are not supported yet: they will be added once the draft is published as an RFC.
+    They are different KEMs from the ones above, and their keys are not interchangeable.
+
 .. _hybrid_composite:
 
 Composite signatures
@@ -133,6 +138,7 @@ Hybrid KEM keys have no such format yet: :meth:`HybridKey.export_key` raises :cl
 .. _`RFC 10073`: https://www.rfc-editor.org/rfc/rfc10073.html
 .. _`draft-irtf-cfrg-concrete-hybrid-kems`: https://datatracker.ietf.org/doc/draft-irtf-cfrg-concrete-hybrid-kems/
 .. _`draft-ietf-hpke-pq`: https://datatracker.ietf.org/doc/draft-ietf-hpke-pq/
+.. _`draft-ietf-lamps-pq-composite-kem`: https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-kem/
 
 API
 ---
