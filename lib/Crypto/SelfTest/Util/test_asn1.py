@@ -1189,3 +1189,31 @@ class TestErrors:
                 obj.encode()
             except ValueError:
                 pass
+
+
+class TestTagOptions:
+    """All the types accept an IMPLICIT or an EXPLICIT tag"""
+
+    @pytest.mark.parametrize(
+        "der_type, args, tags, der",
+        [
+            (DerOctetString, (b"a",), {"explicit": 1}, "a103040161"),
+            (DerOctetString, (b"a",), {"implicit": 1}, "810161"),
+            (DerNull, (), {"implicit": 2}, "8200"),
+            (DerNull, (), {"explicit": 0}, "a0020500"),
+            (DerSetOf, ([1],), {"explicit": 0}, "a0053103020101"),
+            (DerSetOf, ([1],), {"implicit": 3}, "a303020101"),
+        ],
+    )
+    def test_encode_decode(self, der_type, args, tags, der):
+        assert der_type(*args, **tags).encode().hex() == der
+        decoded = der_type(**tags).decode(bytes.fromhex(der))
+        assert decoded.encode().hex() == der
+        # Without the tag
+        with pytest.raises(ValueError):
+            der_type().decode(bytes.fromhex(der))
+
+    def test_both_tags(self):
+        for der_type in (DerOctetString, DerNull, DerSetOf):
+            with pytest.raises(ValueError):
+                der_type(implicit=1, explicit=2)

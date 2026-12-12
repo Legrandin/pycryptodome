@@ -833,7 +833,12 @@ class DerOctetString(DerObject):
     :vartype payload: byte string
     """
 
-    def __init__(self, value: bytes = b"", implicit: Optional[Union[int, bytes]] = None) -> None:
+    def __init__(
+        self,
+        value: bytes = b"",
+        implicit: Optional[Union[int, bytes]] = None,
+        explicit: Optional[Union[int, bytes]] = None,
+    ) -> None:
         """Initialize the DER object as an OCTET STRING.
 
         :Parameters:
@@ -844,17 +849,33 @@ class DerOctetString(DerObject):
           implicit : integer
             The IMPLICIT tag to use for the encoded object.
             It overrides the universal tag for OCTET STRING (4).
+
+          explicit : integer
+            The EXPLICIT tag to use for the encoded object.
         """
-        DerObject.__init__(self, 0x04, value, implicit, False)
+        DerObject.__init__(self, 0x04, value, implicit, False, explicit)
 
 
 class DerNull(DerObject):
     """Class to model a DER NULL element."""
 
-    def __init__(self) -> None:
-        """Initialize the DER object as a NULL."""
+    def __init__(
+        self,
+        implicit: Optional[Union[int, bytes]] = None,
+        explicit: Optional[Union[int, bytes]] = None,
+    ) -> None:
+        """Initialize the DER object as a NULL.
 
-        DerObject.__init__(self, 0x05, b"", None, False)
+        :Parameters:
+          implicit : integer
+            The IMPLICIT tag to use for the encoded object.
+            It overrides the universal tag for NULL (5).
+
+          explicit : integer
+            The EXPLICIT tag to use for the encoded object.
+        """
+
+        DerObject.__init__(self, 0x05, b"", implicit, False, explicit)
 
     def _decodeFromStream(self, s: BytesIO_EOF, strict: bool) -> None:
         """Decode a DER-encoded NULL from a file."""
@@ -1150,7 +1171,10 @@ class DerSetOf(DerObject):
     """
 
     def __init__(
-        self, startSet: Optional[Iterable[DerSetElement]] = None, implicit: Optional[Union[int, bytes]] = None
+        self,
+        startSet: Optional[Iterable[DerSetElement]] = None,
+        implicit: Optional[Union[int, bytes]] = None,
+        explicit: Optional[Union[int, bytes]] = None,
     ) -> None:
         """Initialize the DER object as a SET OF.
 
@@ -1160,8 +1184,10 @@ class DerSetOf(DerObject):
           implicit : integer
             The IMPLICIT tag to use for the encoded object.
             It overrides the universal tag for SET OF (17).
+          explicit : integer
+            The EXPLICIT tag to use for the encoded object.
         """
-        DerObject.__init__(self, 0x11, b"", implicit, True)
+        DerObject.__init__(self, 0x11, b"", implicit, True, explicit)
         self._seq: list[Any] = []
 
         # All elements must be of the same type (and therefore have the
