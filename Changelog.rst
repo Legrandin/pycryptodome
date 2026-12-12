@@ -21,6 +21,15 @@ New features
   as the new parameter sets ``Hybrid.MLDSA*`` of ``Crypto.PublicKey.Hybrid``
   (with ``export_key()`` and ``import_key()`` for PKCS#8 and X.509),
   and the new module ``Crypto.Signature.composite``. The brainpool combinations are not supported.
+* ``Crypto.Util.asn1``: ``DerSequence.decode_item()`` decodes one item of a sequence
+  into its value, given its type and tag (e.g. ``seq.decode_item(2, DerObjectId, explicit=0)``),
+  and ``DerSequence.decode_items()`` decodes all the items at once, into a tuple.
+  The items inherit the strict mode of the sequence, and the errors are all ``ValueError``.
+* ``Crypto.Util.asn1``: the objects have a readable ``repr()``.
+* ``Crypto.Util.asn1``: the error messages show the tags, and the number of members
+  found and expected.
+* ``Crypto.Util.asn1``: ``DerOctetString``, ``DerNull`` and ``DerSetOf`` accept
+  the ``implicit`` and ``explicit`` tags, like the other types.
 
 Resolved issues
 ---------------
@@ -28,6 +37,10 @@ Resolved issues
   verifying with a hash that has no ASN.1 OID.
 * GH#983: The DER decoder raises ``ValueError`` (instead of ``IndexError``) for an indefinite length.
   Thanks to chenyangsu.
+* ``Crypto.Util.asn1`` raises only ``ValueError`` for invalid values, also when encoding
+  (instead of ``AttributeError``, ``TypeError`` or ``IndexError``).
+  ``DerInteger`` no longer accepts floats or strings, and the decoder rejects high tag numbers.
+  ``DerSetOf.add()`` checks the type of a DER object from its own tag (not the tag of the SET OF).
 * GH#984: ``DerObjectId.encode()`` raises ``ValueError`` for an OID with a negative component
   (instead of looping forever, or encoding a different OID). Thanks to amirulian.
   It also rejects components that are not plain ASCII digits, such as ``+3``, ``2_0``, spaces.

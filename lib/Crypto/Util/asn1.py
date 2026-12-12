@@ -21,15 +21,32 @@
 
 from __future__ import annotations
 
+import operator
 import struct
 from collections.abc import Iterable, Iterator, Sequence
-from typing import Any, Optional, TypeVar, Union, cast
+from typing import Any, Optional, Protocol, TypeVar, Union, cast, overload
 
 from Crypto.Util.number import bytes_to_long, long_to_bytes
 
 _DerObjectT = TypeVar("_DerObjectT", bound="DerObject")
 
 DerSetElement = Union[bytes, int]
+
+# The type of the value of a DER type, for DerSequence.decode_item() and decode_items()
+_V = TypeVar("_V", covariant=True)
+_V1 = TypeVar("_V1")
+_V2 = TypeVar("_V2")
+_V3 = TypeVar("_V3")
+_V4 = TypeVar("_V4")
+_V5 = TypeVar("_V5")
+_V6 = TypeVar("_V6")
+
+
+class _HasItemValue(Protocol[_V]):
+    """A DER type whose value is of type ``_V``"""
+
+    def _item_value(self) -> _V: ...
+
 
 __all__ = [
     "ContextTag",
@@ -53,13 +70,51 @@ __all__ = [
 # - https://misc.daniel-marschall.de/asn.1/oid-converter/online.php
 
 
-def _is_number(x, only_non_negative=False):
-    test = 0
+def _as_int(x: Any) -> Optional[int]:
+    """Return *x* as a Python integer, or None if it is not an integer.
+
+    Integers are the objects with ``__index__`` (like :class:`Crypto.Math.Numbers.Integer`),
+    but not floats or strings."""
     try:
-        test = x + test
+        return operator.index(x)
     except TypeError:
-        return False
-    return not only_non_negative or x >= 0
+        return None
+
+
+def _is_number(x: Any, only_non_negative: bool = False) -> bool:
+    value = _as_int(x)
+    return value is not None and (not only_non_negative or value >= 0)
+
+
+def _as_bytes(data: Any, what: str) -> bytes:
+    """Return the bytes-like *data* as bytes, or raise ValueError"""
+    if isinstance(data, bytes):
+        return data
+    if isinstance(data, (bytearray, memoryview)):
+        return bytes(data)
+    raise ValueError("%s must be a byte string, not %s" % (what, type(data).__name__))
+
+
+# The names of the universal tags of this module, by identifier octet
+_TAG_NAMES = {
+    0x01: "BOOLEAN",
+    0x02: "INTEGER",
+    0x03: "BIT STRING",
+    0x04: "OCTET STRING",
+    0x05: "NULL",
+    0x06: "OBJECT IDENTIFIER",
+    0x30: "SEQUENCE",
+    0x31: "SET",
+}
+
+
+def _describe_tag(tag_octet: int) -> str:
+    """Describe an identifier octet, for the error messages"""
+    if tag_octet in _TAG_NAMES:
+        return "0x%02x (%s)" % (tag_octet, _TAG_NAMES[tag_octet])
+    if tag_octet & 0xC0 == 0x80:
+        return "0x%02x ([%d])" % (tag_octet, tag_octet & 0x1F)
+    return "0x%02x" % tag_octet
 
 
 class BytesIO_EOF:
@@ -69,13 +124,12 @@ class BytesIO_EOF:
     def __init__(self, initial_bytes: bytes) -> None:
         self._buffer = initial_bytes
         self._index = 0
-        self._bookmark: Optional[int] = None
+        self._bookmark = 0
 
     def set_bookmark(self) -> None:
         self._bookmark = self._index
 
     def data_since_bookmark(self) -> bytes:
-        assert self._bookmark is not None
         return self._buffer[self._bookmark : self._index]
 
     def remaining_data(self) -> int:
@@ -106,7 +160,7 @@ class ContextTag:
     Two objects are equal if they have the same number.
 
     Args:
-      number (integer):
+      number (int):
         The number of the tag (0 to 30).
     """
 
@@ -128,9 +182,27 @@ class ContextTag:
 
 
 class DerObject:
-    """Base class for defining a single DER object.
+    """A DER element of any type: the base class of all the types of this module.
 
-    This class should never be directly instantiated.
+    Do not create such objects directly, apart from ``DerObject()`` for decoding an element
+    whose type is not known (the type is then in its tag).
+
+    Args:
+      asn1Id (int):
+        The universal tag number of the type (e.g. 0x10 for a SEQUENCE),
+        or ``None`` if not known yet.
+      payload (bytes):
+        The content octets of the element.
+      implicit (int):
+        The IMPLICIT tag number (0 to 30), if any. It replaces the universal tag.
+      explicit (int):
+        The EXPLICIT tag number (0 to 30), if any.
+        It cannot be combined with ``implicit``.
+      constructed (bool):
+        Whether the type is *constructed* (like a SEQUENCE) or *primitive*.
+
+    Attributes:
+      payload (bytes): The content octets of the element.
     """
 
     def __init__(
@@ -141,43 +213,13 @@ class DerObject:
         constructed: bool = False,
         explicit: Optional[Union[int, bytes]] = None,
     ) -> None:
-        """Initialize the DER object according to a specific ASN.1 type.
-
-        :Parameters:
-          asn1Id : integer or byte
-            The universal DER tag number for this object
-            (e.g. 0x10 for a SEQUENCE).
-            If None, the tag is not known yet.
-
-          payload : byte string
-            The initial payload of the object (that it,
-            the content octets).
-            If not specified, the payload is empty.
-
-          implicit : integer or byte
-            The IMPLICIT tag number (< 0x1F) to use for the encoded object.
-            It overrides the universal tag *asn1Id*.
-            It cannot be combined with the ``explicit`` parameter.
-            By default, there is no IMPLICIT tag.
-
-          constructed : bool
-            True when the ASN.1 type is *constructed*.
-            False when it is *primitive* (default).
-
-          explicit : integer or byte
-            The EXPLICIT tag number (< 0x1F) to use for the encoded object.
-            It cannot be combined with the ``implicit`` parameter.
-            By default, there is no EXPLICIT tag.
-        """
-
         self._tag_octet: Optional[int]
+        self.payload = payload
         if asn1Id is None:
             # The tag octet will be read in with ``decode``
             self._tag_octet = None
             return
         asn1Id = self._convertTag(asn1Id)
-
-        self.payload = payload
 
         # In a BER/DER identifier octet:
         # * bits 4-0 contain the tag value
@@ -209,6 +251,28 @@ class DerObject:
             # Neither IMPLICIT nor EXPLICIT
             self._tag_octet = constructed_bit | asn1Id
 
+    def _repr_tags(self) -> list[str]:
+        """The IMPLICIT or EXPLICIT tag, as constructor arguments for repr()"""
+        if self._tag_octet is None:
+            return []
+        if hasattr(self, "_inner_tag_octet"):
+            return ["explicit=%d" % (self._tag_octet & 0x1F)]
+        if self._tag_octet & 0xC0 == 0x80:
+            return ["implicit=%d" % (self._tag_octet & 0x1F)]
+        return []
+
+    def _repr(self, *args: str) -> str:
+        return "%s(%s)" % (type(self).__name__, ", ".join(list(args) + self._repr_tags()))
+
+    def __repr__(self) -> str:
+        if self._tag_octet is None:
+            return "<%s>" % type(self).__name__
+        return "<%s tag=%s payload=%r>" % (type(self).__name__, _describe_tag(self._tag_octet), self.payload)
+
+    def _item_value(self) -> Any:
+        """The value of this object, as returned by :meth:`DerSequence.decode_item`"""
+        return getattr(self, "value", self)
+
     def _convertTag(self, tag: Union[int, bytes]) -> int:
         """Check if *tag* is a real DER tag (5 bits).
         Convert it from a character to number if necessary.
@@ -231,11 +295,19 @@ class DerObject:
         return bytes([length])
 
     def encode(self) -> bytes:
-        """Return this DER element, fully encoded as a binary byte string."""
+        """Return this DER element, fully encoded as a binary byte string.
+
+        Raises:
+          ValueError: if the tag is not known, or the payload is not a byte string.
+        """
+
+        if self._tag_octet is None:
+            raise ValueError("The DER tag is not known")
 
         # Concatenate identifier octets, length octets,
         # and contents octets
 
+        self.payload = _as_bytes(self.payload, "The payload")
         output_payload = self.payload
 
         # In case of an EXTERNAL tag, first encode the inner
@@ -245,7 +317,6 @@ class DerObject:
                 bytes([self._inner_tag_octet]) + self._definite_form(len(self.payload)) + self.payload
             )
 
-        assert self._tag_octet is not None
         return bytes([self._tag_octet]) + self._definite_form(len(output_payload)) + output_payload
 
     def _decodeLen(self, s: BytesIO_EOF) -> int:
@@ -270,7 +341,10 @@ class DerObject:
         object with it.
 
         Args:
-          der_encoded (byte string): A complete DER element.
+          der_encoded (bytes): A complete DER element.
+
+        Returns:
+          DerObject: This object.
 
         Raises:
           ValueError: in case of parsing errors.
@@ -292,9 +366,15 @@ class DerObject:
         """Decode a complete DER element from a file."""
 
         idOctet = s.read_byte()
+        # X.690, 8.1.2.4: the tag number is in the following octets
+        if idOctet & 0x1F == 0x1F:
+            raise ValueError("Unsupported DER tag: high tag number")
         if self._tag_octet is not None:
             if idOctet != self._tag_octet:
-                raise ValueError("Unexpected DER tag")
+                raise ValueError(
+                    "Unexpected DER tag %s, expected %s"
+                    % (_describe_tag(idOctet), _describe_tag(self._tag_octet))
+                )
         else:
             self._tag_octet = idOctet
         length = self._decodeLen(s)
@@ -306,7 +386,10 @@ class DerObject:
             p = BytesIO_EOF(self.payload)
             inner_octet = p.read_byte()
             if inner_octet != self._inner_tag_octet:
-                raise ValueError("Unexpected internal DER tag")
+                raise ValueError(
+                    "Unexpected internal DER tag %s, expected %s"
+                    % (_describe_tag(inner_octet), _describe_tag(self._inner_tag_octet))
+                )
             length = self._decodeLen(p)
             self.payload = p.read(length)
 
@@ -316,31 +399,25 @@ class DerObject:
 
 
 class DerInteger(DerObject):
-    """Class to model a DER INTEGER.
+    """A DER INTEGER.
 
-    An example of encoding is::
+    Args:
+      value (int):
+        The value of the integer. The default is 0.
+      implicit (int):
+        The IMPLICIT tag number (0 to 30), if any. It replaces the universal tag.
+      explicit (int):
+        The EXPLICIT tag number (0 to 30), if any.
+        It cannot be combined with ``implicit``.
 
-      >>> from Crypto.Util.asn1 import DerInteger
-      >>> from binascii import hexlify, unhexlify
-      >>> int_der = DerInteger(9)
-      >>> print hexlify(int_der.encode())
+    Attributes:
+      value (int): The value of the integer.
 
-    which will show ``020109``, the DER encoding of 9.
-
-    And for decoding::
-
-      >>> s = unhexlify(b'020109')
-      >>> try:
-      >>>   int_der = DerInteger()
-      >>>   int_der.decode(s)
-      >>>   print int_der.value
-      >>> except ValueError:
-      >>>   print "Not a valid DER INTEGER"
-
-    the output will be ``9``.
-
-    :ivar value: The integer value
-    :vartype value: integer
+    >>> from Crypto.Util.asn1 import DerInteger
+    >>> DerInteger(9).encode().hex()
+    '020109'
+    >>> DerInteger().decode(bytes.fromhex('020109')).value
+    9
     """
 
     def __init__(
@@ -349,26 +426,29 @@ class DerInteger(DerObject):
         implicit: Optional[Union[int, bytes]] = None,
         explicit: Optional[Union[int, bytes]] = None,
     ) -> None:
-        """Initialize the DER object as an INTEGER.
-
-        :Parameters:
-          value : integer
-            The value of the integer.
-
-          implicit : integer
-            The IMPLICIT tag to use for the encoded object.
-            It overrides the universal tag for INTEGER (2).
-        """
-
         DerObject.__init__(self, 0x02, b"", implicit, False, explicit)
         self.value = value  # The integer value
 
+    def __repr__(self) -> str:
+        return self._repr(repr(self.value))
+
+    def _item_value(self) -> int:
+        return self.value
+
     def encode(self) -> bytes:
         """Return the DER INTEGER, fully encoded as a
-        binary string."""
+        binary string.
+
+        Raises:
+          ValueError: if the value is not an integer.
+        """
 
         # The shortest two's complement encoding (at least one byte)
-        number = int(self.value)
+        number = _as_int(self.value)
+        if number is None:
+            raise ValueError(
+                "The value of a DER INTEGER must be an integer, not %s" % type(self.value).__name__
+            )
         magnitude = number if number >= 0 else ~number
         self.payload = number.to_bytes(magnitude.bit_length() // 8 + 1, "big", signed=True)
         return DerObject.encode(self)
@@ -378,7 +458,7 @@ class DerInteger(DerObject):
         object with it.
 
         Args:
-          der_encoded (byte string): A complete INTEGER DER element.
+          der_encoded (bytes): A complete INTEGER DER element.
 
         Raises:
           ValueError: in case of parsing errors.
@@ -407,30 +487,25 @@ class DerInteger(DerObject):
 
 
 class DerBoolean(DerObject):
-    """Class to model a DER-encoded BOOLEAN.
+    """A DER BOOLEAN.
 
-    An example of encoding is::
+    Args:
+      value (bool):
+        The value of the boolean. The default is ``False``.
+      implicit (int):
+        The IMPLICIT tag number (0 to 30), if any. It replaces the universal tag.
+      explicit (int):
+        The EXPLICIT tag number (0 to 30), if any.
+        It cannot be combined with ``implicit``.
+
+    Attributes:
+      value (bool): The value of the boolean.
 
     >>> from Crypto.Util.asn1 import DerBoolean
-    >>> bool_der = DerBoolean(True)
-    >>> print(bool_der.encode().hex())
-
-    which will show ``0101ff``, the DER encoding of True.
-
-    And for decoding::
-
-    >>> s = bytes.fromhex('0101ff')
-    >>> try:
-    >>>   bool_der = DerBoolean()
-    >>>   bool_der.decode(s)
-    >>>   print(bool_der.value)
-    >>> except ValueError:
-    >>>   print "Not a valid DER BOOLEAN"
-
-    the output will be ``True``.
-
-    :ivar value: The boolean value
-    :vartype value: boolean
+    >>> DerBoolean(True).encode().hex()
+    '0101ff'
+    >>> DerBoolean().decode(bytes.fromhex('0101ff')).value
+    True
     """
 
     def __init__(
@@ -439,26 +514,14 @@ class DerBoolean(DerObject):
         implicit: Optional[Union[int, bytes]] = None,
         explicit: Optional[Union[int, bytes]] = None,
     ) -> None:
-        """Initialize the DER object as a BOOLEAN.
-
-        Args:
-          value (boolean):
-            The value of the boolean. Default is False.
-
-          implicit (integer or byte):
-            The IMPLICIT tag number (< 0x1F) to use for the encoded object.
-            It overrides the universal tag for BOOLEAN (1).
-            It cannot be combined with the ``explicit`` parameter.
-            By default, there is no IMPLICIT tag.
-
-          explicit (integer or byte):
-            The EXPLICIT tag number (< 0x1F) to use for the encoded object.
-            It cannot be combined with the ``implicit`` parameter.
-            By default, there is no EXPLICIT tag.
-        """
-
         DerObject.__init__(self, 0x01, b"", implicit, False, explicit)
         self.value = value  # The boolean value
+
+    def __repr__(self) -> str:
+        return self._repr(repr(self.value))
+
+    def _item_value(self) -> bool:
+        return self.value
 
     def encode(self) -> bytes:
         """Return the DER BOOLEAN, fully encoded as a binary string."""
@@ -470,7 +533,7 @@ class DerBoolean(DerObject):
         """Decode a DER-encoded BOOLEAN, and re-initializes this object with it.
 
         Args:
-            der_encoded (byte string): A DER-encoded BOOLEAN.
+            der_encoded (bytes): A DER-encoded BOOLEAN.
 
         Raises:
             ValueError: in case of parsing errors.
@@ -496,46 +559,28 @@ class DerBoolean(DerObject):
 
 
 class DerSequence(DerObject):
-    """Class to model a DER SEQUENCE.
+    """A DER SEQUENCE.
 
-    This object behaves like a dynamic Python sequence.
+    It behaves like a Python list of its items.
+    Once decoded, an item is a Python integer for an INTEGER, and its complete
+    DER encoding (bytes) for any other type: :meth:`decode_item` and :meth:`decode_items`
+    decode those.
 
-    Sub-elements that are INTEGERs behave like Python integers.
+    Args:
+      startSeq (list):
+        The initial items: integers, DER objects, or bytes with a complete DER element.
+      implicit (int):
+        The IMPLICIT tag number (0 to 30), if any. It replaces the universal tag.
+      explicit (int):
+        The EXPLICIT tag number (0 to 30), if any.
+        It cannot be combined with ``implicit``.
 
-    Any other sub-element is a binary string encoded as a complete DER
-    sub-element (TLV).
-
-    An example of encoding is:
-
-      >>> from Crypto.Util.asn1 import DerSequence, DerInteger
-      >>> from binascii import hexlify, unhexlify
-      >>> obj_der = unhexlify('070102')
-      >>> seq_der = DerSequence([4])
-      >>> seq_der.append(9)
-      >>> seq_der.append(obj_der.encode())
-      >>> print hexlify(seq_der.encode())
-
-    which will show ``3009020104020109070102``, the DER encoding of the
-    sequence containing ``4``, ``9``, and the object with payload ``02``.
-
-    For decoding:
-
-      >>> s = unhexlify(b'3009020104020109070102')
-      >>> try:
-      >>>   seq_der = DerSequence()
-      >>>   seq_der.decode(s)
-      >>>   print len(seq_der)
-      >>>   print seq_der[0]
-      >>>   print seq_der[:]
-      >>> except ValueError:
-      >>>   print "Not a valid DER SEQUENCE"
-
-    the output will be::
-
-      3
-      4
-      [4, 9, b'\x07\x01\x02']
-
+    >>> from Crypto.Util.asn1 import DerSequence, DerNull
+    >>> DerSequence([4, DerNull(), 9]).encode().hex()
+    '30080201040500020109'
+    >>> seq = DerSequence().decode(bytes.fromhex('30080201040500020109'))
+    >>> seq[0], seq[1], seq[2]
+    (4, b'\\x05\\x00', 9)
     """
 
     def __init__(
@@ -544,33 +589,25 @@ class DerSequence(DerObject):
         implicit: Optional[int] = None,
         explicit: Optional[int] = None,
     ) -> None:
-        """Initialize the DER object as a SEQUENCE.
-
-        :Parameters:
-          startSeq : Python sequence
-            A sequence whose element are either integers or
-            other DER objects.
-
-          implicit : integer or byte
-            The IMPLICIT tag number (< 0x1F) to use for the encoded object.
-            It overrides the universal tag for SEQUENCE (16).
-            It cannot be combined with the ``explicit`` parameter.
-            By default, there is no IMPLICIT tag.
-
-          explicit : integer or byte
-            The EXPLICIT tag number (< 0x1F) to use for the encoded object.
-            It cannot be combined with the ``implicit`` parameter.
-            By default, there is no EXPLICIT tag.
-        """
-
         DerObject.__init__(self, 0x10, b"", implicit, True, explicit)
+        # Whether the sequence was decoded in strict mode
+        self._strict = False
         self._seq: list[Any]
         if startSeq is None:
             self._seq = []
         elif isinstance(startSeq, list):
             self._seq = startSeq
         else:
-            self._seq = list(startSeq)
+            try:
+                self._seq = list(startSeq)
+            except TypeError:
+                raise ValueError("The initial sequence is not iterable") from None
+
+    def __repr__(self) -> str:
+        return self._repr(repr(self._seq))
+
+    def _item_value(self) -> DerSequence:
+        return self
 
     # A few methods to make it behave like a python sequence
 
@@ -603,7 +640,7 @@ class DerSequence(DerObject):
         integers.
 
         Args:
-          only_non_negative (boolean):
+          only_non_negative (bool):
             If ``True``, negative integers are not counted in.
         """
 
@@ -618,7 +655,7 @@ class DerSequence(DerObject):
         or at least one member is not an integer.
 
         Args:
-          only_non_negative (boolean):
+          only_non_negative (bool):
             If ``True``, the presence of negative integers
             causes the method to return ``False``."""
         return bool(self._seq) and self.hasInts(only_non_negative) == len(self._seq)
@@ -636,7 +673,10 @@ class DerSequence(DerObject):
           (IMPLICIT or EXPLICIT), since the tag hides the actual type;
         * :class:`DerObject` for anything else.
 
-        Use it to tell apart the items after a decoding, without decoding them:
+        Use it to tell apart the items after a decoding, without decoding them.
+
+        Returns:
+          list: The type of each item.
 
         >>> from Crypto.Util.asn1 import DerSequence, DerInteger, DerOctetString, ContextTag
         >>> from binascii import unhexlify
@@ -665,22 +705,212 @@ class DerSequence(DerObject):
                 result.append(DerObject)
         return result
 
+    def decode_item(
+        self,
+        index: int,
+        der_type: type[_HasItemValue[_V1]],
+        *,
+        explicit: Optional[int] = None,
+        implicit: Optional[int] = None,
+        strict: Optional[bool] = None,
+        nr_elements: Optional[Union[int, Iterable[int]]] = None,
+    ) -> _V1:
+        """Decode one item of this sequence, as a DER element of the given type.
+
+        Args:
+          index (int):
+            The position of the item.
+          der_type (type):
+            The type of the item, a class of this module
+            like :class:`DerObjectId` or :class:`DerSequence`.
+          explicit (int):
+            The EXPLICIT tag of the item, if any.
+          implicit (int):
+            The IMPLICIT tag of the item, if any.
+          strict (bool):
+            Whether decoding must check for strict DER compliancy.
+            By default, the same as when this sequence was decoded.
+          nr_elements (int or list of int):
+            Only for a :class:`DerSequence`, the number of members it can have.
+
+        Returns:
+          int, bool, str, bytes, None, DerSequence or DerSetOf:
+          The value of the item (an integer for :class:`DerInteger`,
+          a boolean for :class:`DerBoolean`, a string for :class:`DerObjectId`,
+          a byte string for :class:`DerOctetString` and :class:`DerBitString`,
+          ``None`` for :class:`DerNull`), or the decoded object itself for
+          :class:`DerSequence` and :class:`DerSetOf`.
+
+        Raises:
+          ValueError: if the item does not exist, if it is not of the given type,
+            or if it is not valid.
+
+        >>> from Crypto.Util.asn1 import DerSequence, DerObjectId, DerBitString
+        >>> from binascii import unhexlify
+        >>> seq = DerSequence().decode(unhexlify('300a06032a03040303000102'), strict=True)
+        >>> seq.decode_item(0, DerObjectId)
+        '1.2.3.4'
+        >>> seq.decode_item(1, DerBitString)
+        b'\\x01\\x02'
+        """
+
+        cls: Any = der_type
+        if not (isinstance(cls, type) and issubclass(cls, DerObject)) or cls is DerObject:
+            raise ValueError("der_type must be one of the DER classes, like DerInteger")
+        if nr_elements is not None and not issubclass(cls, DerSequence):
+            raise ValueError("nr_elements is only for a DerSequence")
+        if strict is None:
+            strict = self._strict
+
+        try:
+            item = self._seq[operator.index(index)]
+        except IndexError:
+            raise ValueError("The sequence has no item %r (it has %d)" % (index, len(self._seq))) from None
+        except TypeError:
+            raise ValueError("The index must be an integer") from None
+
+        # INTEGERs are already decoded
+        number = None if isinstance(item, (bytes, bytearray, memoryview, DerObject)) else _as_int(item)
+        if number is not None:
+            if cls is not DerInteger or explicit is not None or implicit is not None:
+                raise ValueError("Item %d is an INTEGER, not a %s" % (index, cls.__name__))
+            return cast(_V1, number)
+
+        if isinstance(item, (bytes, bytearray, memoryview)):
+            data = bytes(item)
+        elif isinstance(item, DerObject):
+            data = item.encode()
+        else:
+            raise ValueError("Item %d is not a DER element" % index)
+
+        tags: dict[str, Any] = {}
+        if explicit is not None:
+            tags["explicit"] = explicit
+        if implicit is not None:
+            tags["implicit"] = implicit
+        der_obj: Any = cls(**tags)
+        try:
+            if nr_elements is not None:
+                der_obj.decode(data, strict=strict, nr_elements=nr_elements)
+            else:
+                der_obj.decode(data, strict=strict)
+        except ValueError as e:
+            raise ValueError("Item %d is not a valid %s: %s" % (index, cls.__name__, e)) from e
+
+        return der_obj._item_value()
+
+    @overload
+    def decode_items(
+        self,
+        t1: type[_HasItemValue[_V1]],
+        /,
+    ) -> tuple[_V1]: ...
+
+    @overload
+    def decode_items(
+        self,
+        t1: type[_HasItemValue[_V1]],
+        t2: type[_HasItemValue[_V2]],
+        /,
+    ) -> tuple[_V1, _V2]: ...
+
+    @overload
+    def decode_items(
+        self,
+        t1: type[_HasItemValue[_V1]],
+        t2: type[_HasItemValue[_V2]],
+        t3: type[_HasItemValue[_V3]],
+        /,
+    ) -> tuple[_V1, _V2, _V3]: ...
+
+    @overload
+    def decode_items(
+        self,
+        t1: type[_HasItemValue[_V1]],
+        t2: type[_HasItemValue[_V2]],
+        t3: type[_HasItemValue[_V3]],
+        t4: type[_HasItemValue[_V4]],
+        /,
+    ) -> tuple[_V1, _V2, _V3, _V4]: ...
+
+    @overload
+    def decode_items(
+        self,
+        t1: type[_HasItemValue[_V1]],
+        t2: type[_HasItemValue[_V2]],
+        t3: type[_HasItemValue[_V3]],
+        t4: type[_HasItemValue[_V4]],
+        t5: type[_HasItemValue[_V5]],
+        /,
+    ) -> tuple[_V1, _V2, _V3, _V4, _V5]: ...
+
+    @overload
+    def decode_items(
+        self,
+        t1: type[_HasItemValue[_V1]],
+        t2: type[_HasItemValue[_V2]],
+        t3: type[_HasItemValue[_V3]],
+        t4: type[_HasItemValue[_V4]],
+        t5: type[_HasItemValue[_V5]],
+        t6: type[_HasItemValue[_V6]],
+        /,
+    ) -> tuple[_V1, _V2, _V3, _V4, _V5, _V6]: ...
+
+    @overload
+    def decode_items(self, *der_types: type[_HasItemValue[Any]]) -> tuple[Any, ...]: ...
+
+    def decode_items(self, *der_types: type[_HasItemValue[Any]]) -> tuple[Any, ...]:
+        """Decode all the items of this sequence, one type for each item.
+
+        The number of types must match the number of items.
+        The items are decoded as with :meth:`decode_item`.
+        With up to 6 items, type checkers know the type of each value.
+
+        Args:
+          der_types (type):
+            The type of each item, like :class:`DerObjectId` or :class:`DerSequence`.
+
+        Returns:
+          tuple: The values of the items, as with :meth:`decode_item`.
+
+        Raises:
+          ValueError: if the number of items is not the number of types,
+            or an item is not of its type, or it is not valid.
+
+        >>> from Crypto.Util.asn1 import DerSequence, DerObjectId, DerBitString
+        >>> from binascii import unhexlify
+        >>> seq = DerSequence().decode(unhexlify('300a06032a03040303000102'))
+        >>> oid, bits = seq.decode_items(DerObjectId, DerBitString)
+        """
+
+        if len(der_types) != len(self._seq):
+            raise ValueError(
+                "Unexpected number of members (%d) in the sequence, expected %d"
+                % (len(self._seq), len(der_types))
+            )
+        return tuple(self.decode_item(i, der_type) for i, der_type in enumerate(der_types))
+
     def encode(self) -> bytes:
         """Return this DER SEQUENCE, fully encoded as a
         binary string.
 
         Raises:
-          ValueError: if some elements in the sequence are neither integers
-                      nor byte strings.
+          ValueError: if some elements in the sequence are neither integers,
+                      byte strings nor objects with an ``encode()`` method
+                      that returns a byte string.
         """
-        self.payload = b""
+        encoded = []
         for item in self._seq:
-            if isinstance(item, bytes):
-                self.payload += item
+            if isinstance(item, (bytes, bytearray, memoryview)):
+                encoded.append(bytes(item))
             elif _is_number(item):
-                self.payload += DerInteger(item).encode()
+                encoded.append(DerInteger(item).encode())
+            elif hasattr(item, "encode") and not isinstance(item, str):
+                # A DER object, or any object that encodes itself
+                encoded.append(_as_bytes(item.encode(), "The encoding of %r" % (item,)))
             else:
-                self.payload += item.encode()
+                raise ValueError("Item %r is not a DER element" % (item,))
+        self.payload = b"".join(encoded)
         return DerObject.encode(self)
 
     def decode(
@@ -694,13 +924,13 @@ class DerSequence(DerObject):
         object with it.
 
         Args:
-          der_encoded (byte string):
+          der_encoded (bytes):
             A complete SEQUENCE DER element.
-          nr_elements (None or integer or list of integers):
+          nr_elements (int or list of int):
             The number of members the SEQUENCE can have
-          only_ints_expected (boolean):
+          only_ints_expected (bool):
             Whether the SEQUENCE is expected to contain only integers.
-          strict (boolean):
+          strict (bool):
             Whether decoding must check for strict DER compliancy.
 
         Raises:
@@ -710,7 +940,17 @@ class DerSequence(DerObject):
         element is not decoded. Its validity is not checked.
         """
 
-        self._nr_elements = nr_elements
+        self._nr_elements: Optional[Union[int, frozenset[int]]]
+        if nr_elements is None or isinstance(nr_elements, int):
+            self._nr_elements = nr_elements
+        else:
+            try:
+                self._nr_elements = frozenset(nr_elements)
+            except TypeError:
+                raise ValueError("nr_elements must be an integer or a collection of integers") from None
+            if not all(isinstance(x, int) for x in self._nr_elements):
+                raise ValueError("nr_elements must be an integer or a collection of integers")
+        self._strict = bool(strict)
         result = DerObject.decode(self, der_encoded, strict=strict)
 
         if only_ints_expected and not self.hasOnlyInts():
@@ -743,68 +983,83 @@ class DerSequence(DerObject):
                 derInt.decode(data, strict=strict)
                 self._seq.append(derInt.value)
 
-        ok = True
         if isinstance(self._nr_elements, int):
-            ok = len(self._seq) == self._nr_elements
-        elif self._nr_elements is not None:
-            ok = len(self._seq) in self._nr_elements
-
-        if not ok:
-            raise ValueError("Unexpected number of members (%d) in the sequence" % len(self._seq))
+            if len(self._seq) != self._nr_elements:
+                raise ValueError(
+                    "Unexpected number of members (%d) in the sequence, expected %d"
+                    % (len(self._seq), self._nr_elements)
+                )
+        elif self._nr_elements is not None and len(self._seq) not in self._nr_elements:
+            raise ValueError(
+                "Unexpected number of members (%d) in the sequence, expected one of %s"
+                % (len(self._seq), ", ".join(str(x) for x in sorted(self._nr_elements)))
+            )
 
 
 class DerOctetString(DerObject):
-    """Class to model a DER OCTET STRING.
+    """A DER OCTET STRING.
 
-    An example of encoding is:
+    Args:
+      value (bytes):
+        The content of the string. The default is empty.
+      implicit (int):
+        The IMPLICIT tag number (0 to 30), if any. It replaces the universal tag.
+      explicit (int):
+        The EXPLICIT tag number (0 to 30), if any.
+        It cannot be combined with ``implicit``.
+
+    Attributes:
+      payload (bytes): The content of the string.
 
     >>> from Crypto.Util.asn1 import DerOctetString
-    >>> from binascii import hexlify, unhexlify
-    >>> os_der = DerOctetString(b'\\xaa')
-    >>> os_der.payload += b'\\xbb'
-    >>> print hexlify(os_der.encode())
-
-    which will show ``0402aabb``, the DER encoding for the byte string
-    ``b'\\xAA\\xBB'``.
-
-    For decoding:
-
-    >>> s = unhexlify(b'0402aabb')
-    >>> try:
-    >>>   os_der = DerOctetString()
-    >>>   os_der.decode(s)
-    >>>   print hexlify(os_der.payload)
-    >>> except ValueError:
-    >>>   print "Not a valid DER OCTET STRING"
-
-    the output will be ``aabb``.
-
-    :ivar payload: The content of the string
-    :vartype payload: byte string
+    >>> DerOctetString(b'\\xaa\\xbb').encode().hex()
+    '0402aabb'
+    >>> DerOctetString().decode(bytes.fromhex('0402aabb')).payload
+    b'\\xaa\\xbb'
     """
 
-    def __init__(self, value: bytes = b"", implicit: Optional[Union[int, bytes]] = None) -> None:
-        """Initialize the DER object as an OCTET STRING.
+    def __init__(
+        self,
+        value: bytes = b"",
+        implicit: Optional[Union[int, bytes]] = None,
+        explicit: Optional[Union[int, bytes]] = None,
+    ) -> None:
+        DerObject.__init__(self, 0x04, value, implicit, False, explicit)
 
-        :Parameters:
-          value : byte string
-            The initial payload of the object.
-            If not specified, the payload is empty.
+    def __repr__(self) -> str:
+        return self._repr(repr(self.payload))
 
-          implicit : integer
-            The IMPLICIT tag to use for the encoded object.
-            It overrides the universal tag for OCTET STRING (4).
-        """
-        DerObject.__init__(self, 0x04, value, implicit, False)
+    def _item_value(self) -> bytes:
+        return self.payload
 
 
 class DerNull(DerObject):
-    """Class to model a DER NULL element."""
+    """A DER NULL.
 
-    def __init__(self) -> None:
-        """Initialize the DER object as a NULL."""
+    Args:
+      implicit (int):
+        The IMPLICIT tag number (0 to 30), if any. It replaces the universal tag.
+      explicit (int):
+        The EXPLICIT tag number (0 to 30), if any.
+        It cannot be combined with ``implicit``.
 
-        DerObject.__init__(self, 0x05, b"", None, False)
+    >>> from Crypto.Util.asn1 import DerNull
+    >>> DerNull().encode()
+    b'\\x05\\x00'
+    """
+
+    def __init__(
+        self,
+        implicit: Optional[Union[int, bytes]] = None,
+        explicit: Optional[Union[int, bytes]] = None,
+    ) -> None:
+        DerObject.__init__(self, 0x05, b"", implicit, False, explicit)
+
+    def __repr__(self) -> str:
+        return self._repr()
+
+    def _item_value(self) -> None:
+        return None
 
     def _decodeFromStream(self, s: BytesIO_EOF, strict: bool) -> None:
         """Decode a DER-encoded NULL from a file."""
@@ -824,33 +1079,26 @@ _MAX_OID_SUBID_LEN = 128
 
 
 class DerObjectId(DerObject):
-    """Class to model a DER OBJECT ID.
+    """A DER OBJECT IDENTIFIER.
 
-    An example of encoding is:
+    Args:
+      value (str):
+        The Object Identifier, as a dot-separated list of integers
+        (e.g. ``"1.2.840.113549.1.1.1"``).
+      implicit (int):
+        The IMPLICIT tag number (0 to 30), if any. It replaces the universal tag.
+      explicit (int):
+        The EXPLICIT tag number (0 to 30), if any.
+        It cannot be combined with ``implicit``.
+
+    Attributes:
+      value (str): The Object Identifier.
 
     >>> from Crypto.Util.asn1 import DerObjectId
-    >>> from binascii import hexlify, unhexlify
-    >>> oid_der = DerObjectId("1.2")
-    >>> oid_der.value += ".840.113549.1.1.1"
-    >>> print hexlify(oid_der.encode())
-
-    which will show ``06092a864886f70d010101``, the DER encoding for the
-    RSA Object Identifier ``1.2.840.113549.1.1.1``.
-
-    For decoding:
-
-    >>> s = unhexlify(b'06092a864886f70d010101')
-    >>> try:
-    >>>   oid_der = DerObjectId()
-    >>>   oid_der.decode(s)
-    >>>   print oid_der.value
-    >>> except ValueError:
-    >>>   print "Not a valid DER OBJECT ID"
-
-    the output will be ``1.2.840.113549.1.1.1``.
-
-    :ivar value: The Object ID (OID), a dot separated list of integers
-    :vartype value: string
+    >>> DerObjectId("1.2.840.113549.1.1.1").encode().hex()
+    '06092a864886f70d010101'
+    >>> DerObjectId().decode(bytes.fromhex('06092a864886f70d010101')).value
+    '1.2.840.113549.1.1.1'
     """
 
     def __init__(
@@ -859,23 +1107,25 @@ class DerObjectId(DerObject):
         implicit: Optional[Union[int, bytes]] = None,
         explicit: Optional[Union[int, bytes]] = None,
     ) -> None:
-        """Initialize the DER object as an OBJECT ID.
-
-        :Parameters:
-          value : string
-            The initial Object Identifier (e.g. "1.2.0.0.6.2").
-          implicit : integer
-            The IMPLICIT tag to use for the encoded object.
-            It overrides the universal tag for OBJECT ID (6).
-          explicit : integer
-            The EXPLICIT tag to use for the encoded object.
-        """
         DerObject.__init__(self, 0x06, b"", implicit, False, explicit)
         self.value = value
 
+    def __repr__(self) -> str:
+        return self._repr(repr(self.value))
+
+    def _item_value(self) -> str:
+        return self.value
+
     def encode(self) -> bytes:
         """Return the DER OBJECT ID, fully encoded as a
-        binary string."""
+        binary string.
+
+        Raises:
+          ValueError: if the value is not a valid Object Identifier string.
+        """
+
+        if not isinstance(self.value, str):
+            raise ValueError("The Object Identifier must be a string, not %s" % type(self.value).__name__)
 
         # Only ASCII digits: int() would also accept a sign, spaces,
         # underscores and non-ASCII digits
@@ -907,9 +1157,9 @@ class DerObjectId(DerObject):
         object with it.
 
         Args:
-            der_encoded (byte string):
+            der_encoded (bytes):
                 A complete DER OBJECT ID.
-            strict (boolean):
+            strict (bool):
                 Whether decoding must check for strict DER compliancy.
 
         Raises:
@@ -967,32 +1217,26 @@ class DerObjectId(DerObject):
 
 
 class DerBitString(DerObject):
-    """Class to model a DER BIT STRING.
+    """A DER BIT STRING, made of whole bytes.
 
-    An example of encoding is:
+    Args:
+      value (bytes or DerObject):
+        The bits, packed in bytes, or a DER object to encode in the string
+        (as for the public key in a SubjectPublicKeyInfo). The default is empty.
+      implicit (int):
+        The IMPLICIT tag number (0 to 30), if any. It replaces the universal tag.
+      explicit (int):
+        The EXPLICIT tag number (0 to 30), if any.
+        It cannot be combined with ``implicit``.
+
+    Attributes:
+      value (bytes): The bits, packed in bytes.
 
     >>> from Crypto.Util.asn1 import DerBitString
-    >>> bs_der = DerBitString(b'\\xAA')
-    >>> bs_der.value += b'\\xBB'
-    >>> print(bs_der.encode().hex())
-
-    which will show ``030300aabb``, the DER encoding for the bit string
-    ``b'\\xAA\\xBB'``.
-
-    For decoding:
-
-    >>> s = bytes.fromhex('030300aabb')
-    >>> try:
-    >>>   bs_der = DerBitString()
-    >>>   bs_der.decode(s)
-    >>>   print(bs_der.value.hex())
-    >>> except ValueError:
-    >>>   print "Not a valid DER BIT STRING"
-
-    the output will be ``aabb``.
-
-    :ivar value: The content of the string
-    :vartype value: byte string
+    >>> DerBitString(b'\\xaa\\xbb').encode().hex()
+    '030300aabb'
+    >>> DerBitString().decode(bytes.fromhex('030300aabb')).value
+    b'\\xaa\\xbb'
     """
 
     def __init__(
@@ -1001,18 +1245,6 @@ class DerBitString(DerObject):
         implicit: Optional[Union[int, bytes]] = None,
         explicit: Optional[Union[int, bytes]] = None,
     ) -> None:
-        """Initialize the DER object as a BIT STRING.
-
-        :Parameters:
-          value : byte string or DER object
-            The initial, packed bit string.
-            If not specified, the bit string is empty.
-          implicit : integer
-            The IMPLICIT tag to use for the encoded object.
-            It overrides the universal tag for BIT STRING (3).
-          explicit : integer
-            The EXPLICIT tag to use for the encoded object.
-        """
         DerObject.__init__(self, 0x03, b"", implicit, False, explicit)
 
         # The bitstring value (packed)
@@ -1022,12 +1254,22 @@ class DerBitString(DerObject):
         else:
             self.value = value
 
+    def __repr__(self) -> str:
+        return self._repr(repr(self.value))
+
+    def _item_value(self) -> bytes:
+        return self.value
+
     def encode(self) -> bytes:
         """Return the DER BIT STRING, fully encoded as a
-        byte string."""
+        byte string.
+
+        Raises:
+          ValueError: if the value is not a byte string.
+        """
 
         # Add padding count byte
-        self.payload = b"\x00" + self.value
+        self.payload = b"\x00" + _as_bytes(self.value, "The value of a DER BIT STRING")
         return DerObject.encode(self)
 
     def decode(self, der_encoded: bytes, strict: bool = False) -> DerBitString:
@@ -1035,8 +1277,8 @@ class DerBitString(DerObject):
         object with it.
 
         Args:
-            der_encoded (byte string): a complete DER BIT STRING.
-            strict (boolean):
+            der_encoded (bytes): a complete DER BIT STRING.
+            strict (bool):
                 Whether decoding must check for strict DER compliancy.
 
         Raises:
@@ -1062,54 +1304,54 @@ class DerBitString(DerObject):
 
 
 class DerSetOf(DerObject):
-    """Class to model a DER SET OF.
+    """A DER SET OF.
 
-    An example of encoding is:
+    The items are all of the same type. Integers are decoded into Python integers,
+    any other item is kept as its complete DER encoding (bytes).
 
-    >>> from Crypto.Util.asn1 import DerBitString
-    >>> from binascii import hexlify, unhexlify
-    >>> so_der = DerSetOf([4,5])
-    >>> so_der.add(6)
-    >>> print hexlify(so_der.encode())
+    Args:
+      startSet (list):
+        The initial items (or any iterable of them): integers, DER objects,
+        or bytes with a complete DER element.
+      implicit (int):
+        The IMPLICIT tag number (0 to 30), if any. It replaces the universal tag.
+      explicit (int):
+        The EXPLICIT tag number (0 to 30), if any.
+        It cannot be combined with ``implicit``.
 
-    which will show ``3109020104020105020106``, the DER encoding
-    of a SET OF with items 4,5, and 6.
-
-    For decoding:
-
-    >>> s = unhexlify(b'3109020104020105020106')
-    >>> try:
-    >>>   so_der = DerSetOf()
-    >>>   so_der.decode(s)
-    >>>   print [x for x in so_der]
-    >>> except ValueError:
-    >>>   print "Not a valid DER SET OF"
-
-    the output will be ``[4, 5, 6]``.
+    >>> from Crypto.Util.asn1 import DerSetOf
+    >>> DerSetOf([5, 4, 6]).encode().hex()
+    '3109020104020105020106'
+    >>> list(DerSetOf().decode(bytes.fromhex('3109020104020105020106')))
+    [4, 5, 6]
     """
 
     def __init__(
-        self, startSet: Optional[Iterable[DerSetElement]] = None, implicit: Optional[Union[int, bytes]] = None
+        self,
+        startSet: Optional[Iterable[DerSetElement]] = None,
+        implicit: Optional[Union[int, bytes]] = None,
+        explicit: Optional[Union[int, bytes]] = None,
     ) -> None:
-        """Initialize the DER object as a SET OF.
-
-        :Parameters:
-          startSet : container
-            The initial set of integers or DER encoded objects.
-          implicit : integer
-            The IMPLICIT tag to use for the encoded object.
-            It overrides the universal tag for SET OF (17).
-        """
-        DerObject.__init__(self, 0x11, b"", implicit, True)
+        DerObject.__init__(self, 0x11, b"", implicit, True, explicit)
         self._seq: list[Any] = []
 
         # All elements must be of the same type (and therefore have the
         # same leading octet)
         self._elemOctet: Optional[int] = None
 
-        if startSet:
-            for e in startSet:
+        if startSet is not None:
+            try:
+                elements = list(startSet)
+            except TypeError:
+                raise ValueError("The initial set is not iterable") from None
+            for e in elements:
                 self.add(e)
+
+    def __repr__(self) -> str:
+        return self._repr(repr(self._seq))
+
+    def _item_value(self) -> DerSetOf:
+        return self
 
     def __getitem__(self, n: int) -> DerSetElement:
         return self._seq[n]
@@ -1124,18 +1366,28 @@ class DerSetOf(DerObject):
         """Add an element to the set.
 
         Args:
-            elem (byte string or integer):
+            elem (bytes or int):
               An element of the same type of objects already in the set.
               It can be an integer or a DER encoded object.
+
+        Raises:
+            ValueError: if the element is not valid, or of another type.
         """
 
         eo: Optional[int]
-        if _is_number(elem):
-            eo = 0x02
+        if isinstance(elem, (bytes, bytearray, memoryview)):
+            elem = bytes(elem)
+            if not elem:
+                raise ValueError("An empty byte string is not a DER element")
+            eo = elem[0]
         elif isinstance(elem, DerObject):
-            eo = self._tag_octet
+            eo = elem._tag_octet
+            if eo is None:
+                raise ValueError("The DER tag of the element is not known")
+        elif _is_number(elem):
+            eo = 0x02
         else:
-            eo = cast(bytes, elem)[0]
+            raise ValueError("Element %r is not a DER element" % (elem,))
 
         if self._elemOctet != eo:
             if self._elemOctet is not None:
@@ -1153,8 +1405,8 @@ class DerSetOf(DerObject):
         element is left undecoded; its validity is not checked.
 
         Args:
-            der_encoded (byte string): a complete DER BIT SET OF.
-            strict (boolean):
+            der_encoded (bytes): a complete DER BIT SET OF.
+            strict (bool):
                 Whether decoding must check for strict DER compliancy.
 
         Raises:
@@ -1204,12 +1456,12 @@ class DerSetOf(DerObject):
         # Elements in the set must be ordered in lexicographic order
         ordered = []
         for item in self._seq:
-            if _is_number(item):
-                bys = DerInteger(item).encode()
+            if isinstance(item, bytes):
+                bys = item
             elif isinstance(item, DerObject):
                 bys = item.encode()
             else:
-                bys = item
+                bys = DerInteger(item).encode()
             ordered.append(bys)
         ordered.sort()
         self.payload = b"".join(ordered)

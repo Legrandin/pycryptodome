@@ -650,12 +650,12 @@ def _import_subject_public_key_info(encoded: bytes) -> SLHDSAKey:
     #   algorithm         AlgorithmIdentifier,
     #   subjectPublicKey  BIT STRING }
     spki = DerSequence().decode(encoded, nr_elements=2, strict=True)
-    algo = DerSequence().decode(spki[0], nr_elements=(1, 2), strict=True)
-    param_set = _param_set_from_oid(DerObjectId().decode(algo[0], strict=True).value)
+    algo = spki.decode_item(0, DerSequence, nr_elements=(1, 2))
+    param_set = _param_set_from_oid(algo.decode_item(0, DerObjectId))
     # The parameters must be absent (RFC 9909, Section 3), but we also accept NULL
     if len(algo) != 1 and algo[1] != b"\x05\x00":  # DER NULL
         raise ValueError("The parameters of an SLH-DSA AlgorithmIdentifier must be absent")
-    pk = DerBitString().decode(spki[1], strict=True).value
+    pk = spki.decode_item(1, DerBitString)
     return SLHDSAKey(param_set=param_set, pk=pk)
 
 

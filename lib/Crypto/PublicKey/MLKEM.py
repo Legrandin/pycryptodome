@@ -616,12 +616,12 @@ def _import_subject_public_key_info(encoded: bytes) -> MLKEMKey:
     #   algorithm         AlgorithmIdentifier,
     #   subjectPublicKey  BIT STRING }
     spki = DerSequence().decode(encoded, nr_elements=2, strict=True)
-    algo = DerSequence().decode(spki[0], nr_elements=(1, 2), strict=True)
-    param_set = _param_set_from_oid(DerObjectId().decode(algo[0], strict=True).value)
+    algo = spki.decode_item(0, DerSequence, nr_elements=(1, 2))
+    param_set = _param_set_from_oid(algo.decode_item(0, DerObjectId))
     # The parameters must be absent (RFC 9935, Section 3), but we also accept NULL
     if len(algo) != 1 and algo[1] != b"\x05\x00":  # DER NULL
         raise ValueError("The parameters of an ML-KEM AlgorithmIdentifier must be absent")
-    ek = DerBitString().decode(spki[1], strict=True).value
+    ek = spki.decode_item(1, DerBitString)
     return MLKEMKey(param_set=param_set, ek=ek)
 
 
@@ -674,10 +674,8 @@ def _decode_private_key_choice(private_key: bytes) -> tuple[Optional[bytes], Opt
         pass
     try:
         both = DerSequence().decode(private_key, nr_elements=2, strict=True)
-        seed = DerOctetString().decode(both[0], strict=True).payload
-        expanded_dk = DerOctetString().decode(both[1], strict=True).payload
-        return seed, expanded_dk
-    except (ValueError, TypeError):
+        return both.decode_items(DerOctetString, DerOctetString)
+    except ValueError:
         pass
     raise ValueError("Invalid ML-KEM private key: unknown format")
 

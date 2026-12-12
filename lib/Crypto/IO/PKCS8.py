@@ -375,27 +375,23 @@ def unwrap(
     else:
         raise ValueError("Not a valid PrivateKeyInfo SEQUENCE")
 
-    algo = DerSequence().decode(pk_info[1], nr_elements=(1, 2))
-    algo_oid = DerObjectId().decode(algo[0]).value
+    algo = pk_info.decode_item(1, DerSequence, nr_elements=(1, 2))
+    algo_oid = algo.decode_item(0, DerObjectId)
     algo_params = None if len(algo) == 1 else algo[1]
 
     # NULL parameters are treated as absent
-    if algo_params is not None:
-        try:
-            DerNull().decode(algo_params)
-            algo_params = None
-        except Exception:
-            pass
+    if algo_params == b"\x05\x00":  # DER NULL
+        algo_params = None
 
     # PrivateKey ::= OCTET STRING
-    private_key = DerOctetString().decode(pk_info[2]).payload
+    private_key = pk_info.decode_item(2, DerOctetString)
 
     # We ignore attributes [0]
     # publicKey [1] IMPLICIT BIT STRING is only valid in v2,
     # but we return it in any case, so that the caller can check it
     public_key = None
-    for item_type, item in zip(pk_info.item_types()[3:], pk_info[3:]):
+    for index, item_type in enumerate(pk_info.item_types()[3:], 3):
         if item_type == ContextTag(1):
-            public_key = DerBitString(implicit=1).decode(item, strict=True).value
+            public_key = pk_info.decode_item(index, DerBitString, implicit=1, strict=True)
 
     return UnwrappedKey._create(algo_oid, private_key, algo_params, public_key)
