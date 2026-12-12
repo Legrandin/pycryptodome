@@ -127,6 +127,10 @@ class UnsupportedEccFeature(ValueError):
     pass
 
 
+# The key types of the private keys exported in the OpenSSH format
+_OPENSSH_PRIVATE_TYPES = ("ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521", "ssh-ed25519")
+
+
 class EccKey:
     r"""Class defining an ECC key.
     Do not instantiate directly.
@@ -424,10 +428,34 @@ class EccKey:
         encoded_der = self._export_pkcs8(passphrase=passphrase, **kwargs)
         return PEM.encode(encoded_der, "ENCRYPTED PRIVATE KEY")
 
-    def _export_openssh(self, compress):
-        if self.has_private():
-            raise ValueError("Cannot export OpenSSH private keys")
+    def _export_openssh_private(self, passphrase, protection, prot_params, randfunc):
+        from ._openssh import encode_openssh_private, mpint_bytes, openssh_private_rounds
 
+        # Only the key types of OpenSSH, not the other curves with
+        # an OpenSSH-like name (like ecdsa-sha2-nistp192)
+        desc = self._curve.openssh
+        if desc not in _OPENSSH_PRIVATE_TYPES:
+            raise ValueError(
+                "Cannot export %s private keys as OpenSSH (only P-256, P-384, P-521 and Ed25519)" % self.curve
+            )
+        rounds = openssh_private_rounds(passphrase, protection, prot_params)
+        if randfunc is None:
+            randfunc = get_random_bytes
+
+        if desc == "ssh-ed25519":
+            # The public key, then the seed followed by the public key
+            public_key = self._export_eddsa_public()
+            public_fields = [public_key]
+            private_fields = [public_key, self._seed + public_key]
+        else:
+            # The curve name (like nistp256), the uncompressed point, then d as an mpint
+            middle = desc.split("-")[2].encode("ascii")
+            public_fields = [middle, self._export_SEC1(compress=False)]
+            private_fields = public_fields + [mpint_bytes(int(self._d))]
+
+        return encode_openssh_private(desc, public_fields, private_fields, passphrase, rounds, randfunc)
+
+    def _export_openssh(self, compress):
         desc = self._curve.openssh
 
         if desc is None:
@@ -519,7 +547,11 @@ class EccKey:
               see the ``use_pkcs8`` flag below).
             - ``'PEM'``. The key will be encoded in a PEM_ envelope (ASCII).
             - ``'OpenSSH'``. The key will be encoded in the OpenSSH_ format
-              (ASCII, public keys only).
+              (ASCII): a public key line (like ``~/.ssh/id_ed25519.pub``),
+              or a private key (like ``~/.ssh/id_ed25519``, as written
+              by ``ssh-keygen``) with an empty comment.
+              Private keys only for NIST P-256, P-384, P-521 and Ed25519
+              (the curves of OpenSSH).
             - ``'SEC1'``. The public key (i.e., the EC point) will be encoded
               into ``bytes`` according to Section 2.3.3 of `SEC1`_
               (which is a subset of the older X9.62 ITU standard).
@@ -540,7 +572,7 @@ class EccKey:
           use_pkcs8 (boolean):
             (*Private keys only*)
             If ``True`` (default and recommended), the `PKCS#8`_ representation
-            will be used.
+            will be used (for ``'DER'`` and ``'PEM'``).
             It must be ``True`` for Ed25519, Ed448, Curve25519, and Curve448.
 
             If ``False`` and a passphrase is present, the obsolete PEM
@@ -555,6 +587,8 @@ class EccKey:
             For all possible protection schemes,
             refer to :ref:`the encryption parameters of PKCS#8<enc_params>`.
             The default is ``'PBKDF2WithHMAC-SHA256AndAES256-CBC'``.
+            It must not be set with ``'OpenSSH'``, which always uses
+            bcrypt_pbkdf and AES-256 in CTR mode.
 
           compress (boolean):
             If ``True``, the method returns a more compact representation
@@ -564,6 +598,7 @@ class EccKey:
 
             This parameter is ignored for Ed25519/Ed448/Curve25519/Curve448,
             as compression is mandatory.
+            It must be ``False`` for a private key in the ``'OpenSSH'`` format.
 
           prot_params (dict):
             When a private key is exported with password-protection
@@ -574,6 +609,8 @@ class EccKey:
             refer to :ref:`the encryption parameters of PKCS#8<enc_params>`.
             The defaults meet the OWASP recommendations (with the default
             ``protection``): there is no need to set them.
+            With ``'OpenSSH'``, the only parameter is ``iteration_count``,
+            the bcrypt_pbkdf rounds (default: 32, like ``ssh-keygen``).
 
           randfunc (callable):
             (*Private keys only*)
@@ -650,6 +687,12 @@ class EccKey:
                     return self._export_pkcs8(passphrase=passphrase, threads=threads, **enc_args)
                 else:
                     return self._export_rfc5915_private_der()
+            elif ext_format == "OpenSSH":
+                if use_pkcs8 is False:
+                    raise ValueError("'pkcs8' is not supported with the 'OpenSSH' format")
+                if compress:
+                    raise ValueError("Private keys in the 'OpenSSH' format cannot be compressed")
+                return self._export_openssh_private(passphrase, protection, prot_params, randfunc)
             else:
                 raise ValueError("Private keys cannot be exported in the '%s' format" % ext_format)
         else:  # Public key

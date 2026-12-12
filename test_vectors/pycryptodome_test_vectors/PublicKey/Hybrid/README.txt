@@ -58,3 +58,11 @@ openssh_sshsig_mldsa44_ed25519.pub, openssh_sshsig_mldsa44_ed25519.sig
     "mekmitasdigoat", the certificate is signed by an RSA key), and
     regress/unittests/sshsig/testdata/mldsa44-ed25519.{pub,sig}: an SSHSIG signature
     of "This is a test, this is only a test" with the namespace "unittest".
+
+openssh_export_mldsa44_ed25519, openssh_export_mldsa44_ed25519_pw
+
+    Generated with ssh-keygen of OpenSSH 10.6p2, with an empty comment,
+    to compare with export_key(format="OpenSSH") byte for byte:
+
+        ssh-keygen -q -t mldsa44-ed25519 -C "" -N "" -f openssh_export_mldsa44_ed25519
+        ssh-keygen -q -t mldsa44-ed25519 -C "" -N secret -a 4 -f openssh_export_mldsa44_ed25519_pw
