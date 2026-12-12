@@ -84,13 +84,17 @@ class ParamSet(Enum):
     """The combinations of a post-quantum and a traditional algorithm.
     The value of each member is the name of the combination.
 
-    The members ``MLKEM*`` are hybrid KEMs (draft-irtf-cfrg-concrete-hybrid-kems, Section 4).
+    The hybrid KEMs (draft-irtf-cfrg-concrete-hybrid-kems, Section 4) are
+    :attr:`MLKEM768_P256_DRAFT`, :attr:`MLKEM768_X25519` and :attr:`MLKEM1024_P384_DRAFT`.
     The members with the suffix ``_DRAFT`` are provisional: they follow revision 04
     of the draft, which is not final yet. Once it is, the final version will get
     the name without the suffix (the same member, if nothing changed).
 
-    The members ``MLDSA*`` are composite signatures (RFC 10073, Section 6),
-    named after their algorithm identifiers (without the prefix ``id-``).
+    The composite signatures (RFC 10073, Section 6) are named after
+    their algorithm identifiers (without the prefix ``id-``), for instance
+    :attr:`MLDSA65_ED25519_SHA512`.
+
+    Do not rely on the prefix of a name to tell the family.
     """
 
     MLKEM768_P256_DRAFT = "MLKEM768-P256"
@@ -797,10 +801,11 @@ class HybridKey:
         randfunc: Optional[RNG] = None,
         threads: int = 1,
     ) -> Union[bytes, str]:
-        """Export this composite signature key, as defined in `RFC 10073`_ (Section 5.3).
+        """Export this key in DER or PEM format (PKCS#8 or X.509).
 
-        The hybrid KEM keys have no such format yet: store them in their raw form
-        (:attr:`sk` and :attr:`pk`).
+        Currently, only the composite signature keys have such a format,
+        as defined in `RFC 10073`_ (Section 5.3). The hybrid KEM keys have none yet:
+        store them in their raw form (:attr:`sk` and :attr:`pk`).
 
         A public key is encoded as an X.509 ``SubjectPublicKeyInfo``,
         which contains :attr:`pk`.
@@ -1226,9 +1231,13 @@ def import_key(
     threads: int = 1,
     max_memory: Optional[int] = None,
 ) -> HybridKey:
-    """Import a composite signature key (public or private), as defined in `RFC 10073`_.
+    """Import a hybrid key (public or private) in DER or PEM format (PKCS#8 or X.509).
 
-    The hybrid KEM keys have no such format yet: use :func:`construct`.
+    Currently, only the composite signature keys have such a format,
+    as defined in `RFC 10073`_. The hybrid KEM keys have none yet: use :func:`construct`.
+
+    The encoding selects the parameter set: check the ``param_set`` of the new key
+    if a specific kind of key is expected.
 
     Args:
       encoded (bytes or string):
