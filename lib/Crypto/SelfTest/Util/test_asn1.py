@@ -6,6 +6,7 @@
 
 """Self-tests for Crypto.Util.asn1"""
 
+import doctest
 import random
 from typing import TYPE_CHECKING, Any
 
@@ -1393,3 +1394,12 @@ class TestDecodeItem:
         assert seq.decode_item(3, DerInteger, explicit=1) == 9
         with pytest.raises(ValueError):
             DerSequence([wrong("x")]).decode_item(0, DerNull)
+
+
+def test_docstring_examples():
+    """The examples in the documentation of the module are correct"""
+    from Crypto.Util import asn1
+
+    failures, attempted = doctest.testmod(asn1)
+    assert attempted > 0
+    assert failures == 0
