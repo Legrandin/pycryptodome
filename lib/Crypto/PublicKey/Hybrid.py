@@ -473,8 +473,10 @@ def _export_trad_public(cfg: _SigConfig, key: TradKey) -> bytes:
     """Encode a traditional public key: RSAPublicKey (PKCS#1) for RSA,
     an uncompressed point for ECDSA, and the RFC 8032 encoding for EdDSA."""
 
-    if isinstance(key, RsaKey):
+    if cfg.trad in (_RSA_PSS, _RSA_PKCS15):
+        assert isinstance(key, RsaKey)
         return DerSequence([key.n, key.e]).encode()
+    assert isinstance(key, EccKey)
     return key.public_key().export_key(format="raw")
 
 
@@ -483,7 +485,8 @@ def _export_trad_private(cfg: _SigConfig, key: TradKey) -> bytes:
     ECPrivateKey (RFC 5915) with the curve but without the public key for ECDSA,
     and the 32- or 57-byte seed for EdDSA."""
 
-    if isinstance(key, RsaKey):
+    if cfg.trad in (_RSA_PSS, _RSA_PKCS15):
+        assert isinstance(key, RsaKey)
         return DerSequence(
             [
                 0,
@@ -497,6 +500,7 @@ def _export_trad_private(cfg: _SigConfig, key: TradKey) -> bytes:
                 int(Integer(key.q).inverse(key.p)),
             ]
         ).encode()
+    assert isinstance(key, EccKey)
     if cfg.trad == _EDDSA:
         return key.seed
     d_len = (key._curve.order.size_in_bits() + 7) // 8
@@ -510,7 +514,10 @@ def _export_trad_private(cfg: _SigConfig, key: TradKey) -> bytes:
 
 
 def _check_rsa_size(cfg: _SigConfig, key: TradKey) -> None:
-    if isinstance(key, RsaKey) and key.n.bit_length() != cfg.rsa_bits:
+    if cfg.trad not in (_RSA_PSS, _RSA_PKCS15):
+        return
+    assert isinstance(key, RsaKey)
+    if key.n.bit_length() != cfg.rsa_bits:
         raise ValueError("The RSA modulus must be %d bits long" % cfg.rsa_bits)
 
 
