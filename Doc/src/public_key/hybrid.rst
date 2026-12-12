@@ -102,16 +102,14 @@ Storing and exchanging the keys
 -------------------------------
 
 Any hybrid key is fully described by its parameter set and by one of its raw byte strings:
-
-* the **private** key: :attr:`HybridKey.seed` for a hybrid KEM, :attr:`HybridKey.sk` for a composite signature;
-* the **public** key: :attr:`HybridKey.pk`.
+:attr:`HybridKey.sk` (the **private** key) or :attr:`HybridKey.pk` (the **public** key).
 
 :func:`construct` rebuilds the key from either of them::
 
     >>> key = Hybrid.generate(param_set=Hybrid.MLKEM768_X25519)
-    >>> seed, pk = key.seed, key.pk
+    >>> sk, pk = key.sk, key.pk
     >>>
-    >>> key2 = Hybrid.construct(param_set=Hybrid.MLKEM768_X25519, seed=seed)
+    >>> key2 = Hybrid.construct(param_set=Hybrid.MLKEM768_X25519, sk=sk)
     >>> pub_key = Hybrid.construct(param_set=Hybrid.MLKEM768_X25519, pk=pk)
 
 .. warning::

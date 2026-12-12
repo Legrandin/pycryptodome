@@ -7,7 +7,7 @@ Under development
 New features
 ------------
 * ``Crypto.PublicKey.Hybrid``: hybrid keys can be exported and imported, in their raw form:
-  the attributes ``seed`` (private key) and ``pk`` (public key) of ``HybridKey``,
+  the attributes ``sk`` (private key) and ``pk`` (public key) of ``HybridKey``,
   and the function ``construct()``.
 * ``Crypto.PublicKey.Hybrid`` and ``Crypto.Protocol.HPKE``: the hybrid KEMs MLKEM768-P256
   and MLKEM1024-P384 (HPKE KEM IDs 0x0050 and 0x0051), **provisional**: they follow
@@ -19,7 +19,7 @@ New features
   ``Crypto.Hash.AsconXOF128`` and ``Crypto.Hash.AsconCXOF128``.
 * Composite ML-DSA signatures (RFC 10073): ML-DSA combined with RSA, ECDSA or EdDSA,
   as the new parameter sets ``Hybrid.MLDSA*`` of ``Crypto.PublicKey.Hybrid``
-  (with ``HybridKey.sk``, ``export_key()`` and ``import_key()`` for PKCS#8 and X.509),
+  (with ``export_key()`` and ``import_key()`` for PKCS#8 and X.509),
   and the new module ``Crypto.Signature.composite``. The brainpool combinations are not supported.
 
 Resolved issues

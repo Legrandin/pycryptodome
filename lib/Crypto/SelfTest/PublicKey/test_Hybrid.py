@@ -71,11 +71,11 @@ class TestHybridKey:
         assert isinstance(key, HybridKey)
         assert key.param_set == param_set
         assert key.has_private()
-        assert len(key.seed) == 32
+        assert len(key.sk) == 32
         assert len(key.pk) == pk_len
 
         key2 = Hybrid.generate(param_set=param_set)
-        assert key2.seed != key.seed
+        assert key2.sk != key.sk
         assert key2.pk != key.pk
 
     def test_generate_randfunc(self):
@@ -87,8 +87,8 @@ class TestHybridKey:
 
         key = Hybrid.generate(param_set=ParamSet.MLKEM768_P256_DRAFT, randfunc=randfunc)
         assert seeds == [b"\xaa" * 32]
-        assert key.seed == seeds[0]
-        assert key == Hybrid.construct(param_set=ParamSet.MLKEM768_P256_DRAFT, seed=seeds[0])
+        assert key.sk == seeds[0]
+        assert key == Hybrid.construct(param_set=ParamSet.MLKEM768_P256_DRAFT, sk=seeds[0])
 
     def test_param_set_enum(self):
         assert [ps.value for ps in ParamSet] == [
@@ -123,17 +123,17 @@ class TestHybridKey:
             with pytest.raises(TypeError):
                 Hybrid.generate(param_set=bad)
             with pytest.raises(TypeError):
-                Hybrid.construct(param_set=bad, seed=bytes(32))
+                Hybrid.construct(param_set=bad, sk=bytes(32))
 
     @pytest.mark.parametrize("param_set", KEM_PARAM_SETS)
     def test_construct(self, param_set):
         key = Hybrid.generate(param_set=param_set)
 
-        key2 = Hybrid.construct(param_set=param_set, seed=key.seed)
+        key2 = Hybrid.construct(param_set=param_set, sk=key.sk)
         assert key2 == key
         assert key2.pk == key.pk
-        assert Hybrid.construct(param_set=param_set, seed=bytearray(key.seed)) == key
-        assert Hybrid.construct(param_set=param_set, seed=key.seed, pk=key.pk) == key
+        assert Hybrid.construct(param_set=param_set, sk=bytearray(key.sk)) == key
+        assert Hybrid.construct(param_set=param_set, sk=key.sk, pk=key.pk) == key
 
         pub = Hybrid.construct(param_set=param_set, pk=key.pk)
         assert pub == key.public_key()
@@ -141,20 +141,20 @@ class TestHybridKey:
         assert pub != key
         assert Hybrid.construct(param_set=param_set, pk=memoryview(key.pk)) == pub
         with pytest.raises(ValueError):
-            _ = pub.seed
+            _ = pub.sk
 
     @pytest.mark.parametrize("param_set", KEM_PARAM_SETS)
     def test_export_import(self, param_set):
         """The seed and the public key are all it takes to store and restore the keys"""
 
         key = Hybrid.generate(param_set=param_set)
-        seed, pk = key.seed, key.public_key().pk
+        seed, pk = key.sk, key.public_key().pk
         assert type(seed) is bytes and type(pk) is bytes
         assert pk == key.pk
 
         restored_pub = Hybrid.construct(param_set=param_set, pk=pk)
         ss, ct = restored_pub._encaps()
-        restored = Hybrid.construct(param_set=param_set, seed=seed)
+        restored = Hybrid.construct(param_set=param_set, sk=seed)
         assert restored._decaps(ct) == ss
         assert key._decaps(ct) == ss
 
@@ -168,12 +168,12 @@ class TestHybridKey:
             Hybrid.construct(param_set=param_set)
         for bad_seed in (bytes(31), bytes(33), bytes(64)):
             with pytest.raises(ValueError):
-                Hybrid.construct(param_set=param_set, seed=bad_seed)
+                Hybrid.construct(param_set=param_set, sk=bad_seed)
         for bad_pk in (key.pk[:-1], key.pk + b"\x00"):
             with pytest.raises(ValueError):
                 Hybrid.construct(param_set=param_set, pk=bad_pk)
         with pytest.raises(ValueError):
-            Hybrid.construct(param_set=param_set, seed=key.seed, pk=other.pk)
+            Hybrid.construct(param_set=param_set, sk=key.sk, pk=other.pk)
 
         # The ML-KEM public key fails the modulus check
         bad_pk = bytearray(key.pk)
@@ -199,7 +199,7 @@ class TestHybridKey:
         key = Hybrid.generate(param_set=ParamSet.MLKEM768_X25519)
         other = Hybrid.generate(param_set=ParamSet.MLKEM768_X25519)
 
-        assert key == Hybrid.construct(param_set=ParamSet.MLKEM768_X25519, seed=key.seed)
+        assert key == Hybrid.construct(param_set=ParamSet.MLKEM768_X25519, sk=key.sk)
         assert key != other
         assert key != key.public_key()
         assert key != key.pk
@@ -260,7 +260,7 @@ class TestHybridKey:
 
         key = Hybrid.generate(param_set=ParamSet.MLKEM768_X25519)
 
-        expanded = SHAKE256.new(key.seed).read(96)
+        expanded = SHAKE256.new(key.sk).read(96)
         pq = MLKEM.construct(param_set=MLKEM.ML_KEM_768, seed=expanded[:64])
         t = import_x25519_private_key(expanded[64:])
         pk_t = t.public_key().export_key(format="raw")
@@ -349,8 +349,8 @@ class TestCFRGVectors:
     def test_vector(self, param_set, test):
         mlkem_ps, _, _ = CONFIGS[param_set]
 
-        key = Hybrid.construct(param_set=param_set, seed=unhexlify(test["seed"]))
-        assert key.seed == unhexlify(test["decapsulation_key"])
+        key = Hybrid.construct(param_set=param_set, sk=unhexlify(test["seed"]))
+        assert key.sk == unhexlify(test["decapsulation_key"])
         assert key.pk == unhexlify(test["encapsulation_key"])
 
         # The keys of the components
@@ -482,11 +482,6 @@ class TestCompositeKey:
         with pytest.raises(ValueError):
             _ = pub.sk
 
-        # A composite key has no seed
-        for k in (key, pub):
-            with pytest.raises(ValueError):
-                _ = k.seed
-
     def test_eq_private_part(self):
         # Two private keys with the same public key, but a different (valid) RSA d
         param_set = ParamSet.MLDSA44_RSA2048_PKCS15_SHA256
@@ -516,11 +511,9 @@ class TestCompositeKey:
 
         with pytest.raises(ValueError):
             Hybrid.construct(param_set=param_set)
-        # The seed is only for the KEMs
+        # A KEM private key (32 bytes) is too short
         with pytest.raises(ValueError):
-            Hybrid.construct(param_set=param_set, seed=key.sk[:32])
-        with pytest.raises(ValueError):
-            Hybrid.construct(param_set=param_set, seed=key.sk[:32], pk=key.pk)
+            Hybrid.construct(param_set=param_set, sk=key.sk[:32], pk=key.pk)
 
         for bad_sk in (key.sk[:32], key.sk[:-1], key.sk + b"\x00"):
             with pytest.raises(ValueError):
@@ -640,12 +633,14 @@ class TestCompositeKey:
         kem_key = Hybrid.generate(param_set=ParamSet.MLKEM768_X25519)
         sig = sig_key(ParamSet.MLDSA44_ED25519_SHA512)
 
+        # The private key has the same name, but not the same content
+        assert len(kem_key.sk) == 32
+        assert len(sig.sk) == 32 + 32
+        assert not hasattr(kem_key, "seed")
         with pytest.raises(ValueError):
-            _ = kem_key.sk
+            Hybrid.construct(param_set=ParamSet.MLKEM768_X25519, sk=sig.sk)
         with pytest.raises(ValueError):
-            _ = sig.seed
-        with pytest.raises(ValueError):
-            Hybrid.construct(param_set=ParamSet.MLKEM768_X25519, sk=kem_key.seed)
+            Hybrid.construct(param_set=ParamSet.MLDSA44_ED25519_SHA512, sk=kem_key.sk)
         with pytest.raises(ValueError):
             kem_key.export_key()
         with pytest.raises(ValueError):

@@ -575,7 +575,6 @@ class HybridKey:
         self,
         *,
         param_set: ParamSet,
-        seed: Optional[Buffer] = None,
         sk: Optional[Buffer] = None,
         pk: Optional[Buffer] = None,
     ) -> None:
@@ -584,42 +583,36 @@ class HybridKey:
         Keywords:
           param_set : ParamSet
             The combination of algorithms.
-          seed : bytes
-            The seed of the private key (32 bytes, only for the hybrid KEMs).
           sk : bytes
-            The private key (only for the composite signatures).
+            The private key.
           pk : bytes
             The public key.
 
-        At least one of the private key (``seed`` or ``sk``) and ``pk`` must be present.
+        At least one of ``sk`` and ``pk`` must be present.
         If both are present, they must match.
         """
 
         cfg = _check_param_set(param_set)
         self.param_set = param_set
-        # The private key: the seed (KEMs) or sk (signatures)
+        # The private key (sk): the seed for the KEMs
         self._secret: Optional[bytes] = None
         self._pk: bytes
 
         if isinstance(cfg, _KEMConfig):
-            if sk is not None:
-                raise ValueError("A hybrid KEM key is built from its 'seed', not from 'sk'")
             self._kem_cfg = cfg
-            self._init_kem(seed, pk)
+            self._init_kem(sk, pk)
         else:
-            if seed is not None:
-                raise ValueError("A composite signature key is built from its 'sk', not from 'seed'")
             self._sig_cfg = cfg
             self._init_sig(sk, pk)
 
-    def _init_kem(self, seed: Optional[Buffer], pk: Optional[Buffer]) -> None:
+    def _init_kem(self, sk: Optional[Buffer], pk: Optional[Buffer]) -> None:
         cfg = self._kem_cfg
         self._key_t: TradKey
 
-        if seed is not None:
-            seed = bytes(seed)
+        if sk is not None:
+            seed = bytes(sk)
             if len(seed) != _SEED_LEN:
-                raise ValueError("The seed must be %d bytes long" % _SEED_LEN)
+                raise ValueError("The private key must be %d bytes long" % _SEED_LEN)
             self._secret = seed
 
             # expandDecapsKeyG (draft-irtf-cfrg-hybrid-kems, Section 5.1.1)
@@ -643,7 +636,7 @@ class HybridKey:
                 raise ValueError("Invalid ECDH public key") from ve
             self._pk = pk
         else:
-            raise ValueError("At least one of 'seed' and 'pk' must be specified")
+            raise ValueError("At least one of 'sk' and 'pk' must be specified")
 
     def _init_sig(self, sk: Optional[Buffer], pk: Optional[Buffer]) -> None:
         # Composite-ML-DSA.DeserializePrivateKey and DeserializePublicKey
@@ -710,42 +703,25 @@ class HybridKey:
         return self._secret is not None
 
     @property
-    def seed(self) -> bytes:
-        """The seed of the private key of a **hybrid KEM**, from which all its components
-        are derived (32 bytes: the decapsulation key).
-
-        It is the only secret to keep: pass it to :func:`construct` to get the key back.
-
-        A composite signature key has no seed: see :attr:`sk`.
-        """
-
-        if not self._is_kem():
-            raise ValueError("A composite signature key has no seed: use 'sk'")
-        if self._secret is None:
-            raise ValueError("This is not a private hybrid key")
-        return self._secret
-
-    @property
     def sk(self) -> bytes:
-        """The private key of a **composite signature** (RFC 10073, Section 4.2):
-        the 32-byte seed of the ML-DSA key, followed by the traditional private key.
+        """The private key. Pass it to :func:`construct` to get the key back.
 
-        The traditional private key is encoded as:
+        For the hybrid KEMs, it is the 32-byte seed (the decapsulation key)
+        from which all the components are derived.
+
+        For the composite signatures (RFC 10073, Section 4.2), it is
+        the 32-byte seed of the ML-DSA key, followed by the traditional private key,
+        encoded as:
 
         * RSA: an ``RSAPrivateKey`` (PKCS#1, DER);
         * ECDSA: an ``ECPrivateKey`` (`RFC 5915`_, DER), with the curve but without the public key;
         * EdDSA: the raw private key of 32 bytes (Ed25519) or 57 bytes (Ed448).
 
-        Pass it to :func:`construct` to get the key back.
         It is also the content of the private key in a PKCS#8 structure.
-
-        A hybrid KEM key has no ``sk``: see :attr:`seed`.
 
         .. _`RFC 5915`: https://www.rfc-editor.org/rfc/rfc5915.html
         """
 
-        if self._is_kem():
-            raise ValueError("A hybrid KEM key has no 'sk': use 'seed'")
         if self._secret is None:
             raise ValueError("This is not a private hybrid key")
         return self._secret
@@ -824,7 +800,7 @@ class HybridKey:
         """Export this composite signature key, as defined in `RFC 10073`_ (Section 5.3).
 
         The hybrid KEM keys have no such format yet: store them in their raw form
-        (:attr:`seed` and :attr:`pk`).
+        (:attr:`sk` and :attr:`pk`).
 
         A public key is encoded as an X.509 ``SubjectPublicKeyInfo``,
         which contains :attr:`pk`.
@@ -886,7 +862,7 @@ class HybridKey:
         from Crypto.IO import PEM
 
         if self._is_kem():
-            raise ValueError("A hybrid KEM key has no standard encoding: store its 'seed' or its 'pk'")
+            raise ValueError("A hybrid KEM key has no standard encoding: store its 'sk' or its 'pk'")
         if format not in ("DER", "PEM"):
             raise ValueError("Unknown format '%s'" % format)
 
@@ -1110,7 +1086,7 @@ def generate(*, param_set: ParamSet, randfunc: Optional[RNG] = None) -> HybridKe
         randfunc = get_random_bytes
     cfg = _check_param_set(param_set)
     if isinstance(cfg, _KEMConfig):
-        return HybridKey(param_set=param_set, seed=randfunc(_SEED_LEN))
+        return HybridKey(param_set=param_set, sk=randfunc(_SEED_LEN))
 
     # Composite-ML-DSA.KeyGen (RFC 10073, Section 3.1): two fresh keys
     seed_pq = randfunc(_MLDSA_SEED_LEN)
@@ -1123,27 +1099,22 @@ def generate(*, param_set: ParamSet, randfunc: Optional[RNG] = None) -> HybridKe
 def construct(
     *,
     param_set: ParamSet,
-    seed: Optional[Buffer] = None,
     sk: Optional[Buffer] = None,
     pk: Optional[Buffer] = None,
 ) -> HybridKey:
     """Build a hybrid key (private or public) from its raw encodings,
-    as returned by the attributes :attr:`HybridKey.seed` (or :attr:`HybridKey.sk`)
-    and :attr:`HybridKey.pk`.
+    as returned by the attributes :attr:`HybridKey.sk` and :attr:`HybridKey.pk`.
 
     Args:
       param_set (``ParamSet``):
         Mandatory. The combination of algorithms, for instance ``Hybrid.MLKEM768_X25519``.
 
-      seed (bytes):
-        The seed of a private key of a **hybrid KEM**:
-        the 32-byte decapsulation key.
-
       sk (bytes):
-        The private key of a **composite signature** (`RFC 10073`_, Section 4.2):
+        The private key, as described in :attr:`HybridKey.sk`.
+        For the hybrid KEMs, it is the 32-byte seed.
+        For the composite signatures (`RFC 10073`_, Section 4.2),
         the 32-byte ML-DSA seed followed by the traditional private key,
-        as described in :attr:`HybridKey.sk`.
-        The traditional private key must be in that exact (DER) encoding.
+        which must be in that exact (DER) encoding.
 
       pk (bytes):
         The public key.
@@ -1155,7 +1126,7 @@ def construct(
         the ML-DSA public key followed by the traditional public key,
         as described in :attr:`HybridKey.pk`.
 
-    At least one of the private key (``seed`` or ``sk``) and ``pk`` must be present.
+    At least one of ``sk`` and ``pk`` must be present.
     If both are present, they must match, otherwise :class:`ValueError` is raised.
 
     Returns:
@@ -1164,7 +1135,7 @@ def construct(
     .. _`RFC 10073`: https://www.rfc-editor.org/rfc/rfc10073.html
     """
 
-    return HybridKey(param_set=param_set, seed=seed, sk=sk, pk=pk)
+    return HybridKey(param_set=param_set, sk=sk, pk=pk)
 
 
 # The PEM labels for a certificate (RFC 7468, Section 5.1)

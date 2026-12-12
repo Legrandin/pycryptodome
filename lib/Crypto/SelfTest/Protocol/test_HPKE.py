@@ -497,7 +497,7 @@ def _import_pq_key(kem_id, seed=None, pub=None):
     module, param_set, _ = _PQ_KEMS[kem_id]
     if module is MLKEM:
         return MLKEM.construct(param_set=param_set, seed=seed, ek=pub)
-    return Hybrid.construct(param_set=param_set, seed=seed, pk=pub)
+    return Hybrid.construct(param_set=param_set, sk=seed, pk=pub)
 
 
 # The KDF implied by each KEM
