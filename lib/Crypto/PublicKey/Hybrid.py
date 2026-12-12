@@ -14,6 +14,18 @@ Currently:
 
 from __future__ import annotations
 
+# From Python 3.15 (PEP 810), the modules of the traditional algorithms are
+# imported only when first used: each family of keys needs only some of them.
+# Older versions ignore this variable and import everything now.
+__lazy_modules__ = [
+    "Crypto.Math.Numbers",
+    "Crypto.Protocol.DH",
+    "Crypto.PublicKey",
+    "Crypto.PublicKey.ECC",
+    "Crypto.PublicKey.RSA",
+    "Crypto.Signature",
+]
+
 import hmac
 from enum import Enum
 from types import ModuleType
@@ -40,6 +52,8 @@ from Crypto.Util.asn1 import DerBitString, DerInteger, DerNull, DerObjectId, Der
 
 if TYPE_CHECKING:
     from Crypto.IO._PBES import ProtParams
+
+    TradKey = Union[EccKey, RsaKey]
 
 __all__ = [
     "ParamSet",
@@ -453,8 +467,6 @@ def _element_to_shared_secret(priv: EccKey, pub: EccKey) -> bytes:
 
 
 # The encodings of the traditional keys in a composite key (RFC 10073, Section 4)
-
-TradKey = Union[EccKey, RsaKey]
 
 
 def _export_trad_public(cfg: _SigConfig, key: TradKey) -> bytes:
