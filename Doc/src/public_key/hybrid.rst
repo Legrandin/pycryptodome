@@ -10,14 +10,9 @@ without relying only on an algorithm that is still relatively new
 (the traditional one is still there, should the post-quantum one fail).
 
 The combination is selected by the ``param_set`` argument: one of the constants
-in the tables below, for instance ``Hybrid.MLKEM768_X25519``
-(they are also the members of the enum ``Hybrid.ParamSet``).
-The parameter set also decides what the key can be used for.
-
-The hybrid KEM keys are used with :ref:`HPKE <hpke>`, and the composite signature keys
-with :doc:`Composite ML-DSA <../signature/composite>`.
-They can be stored and exchanged in their raw form (see :ref:`below <hybrid_raw>`),
-and the composite signature keys also in PKCS#8 and X.509.
+in the tables below (the members of the enum ``Hybrid.ParamSet``).
+It also decides what the key is for: a hybrid KEM key is used with :ref:`HPKE <hpke>`,
+and a composite signature key with :doc:`Composite ML-DSA <../signature/composite>`.
 
 Hybrid KEMs
 -----------
@@ -35,66 +30,35 @@ which are the ones used by HPKE (`draft-ietf-hpke-pq`_):
    "``Hybrid.MLKEM768_X25519``", "ML-KEM-768 + X25519", "1216", "1120"
    "``Hybrid.MLKEM1024_P384_DRAFT``", "ML-KEM-1024 + ECDH P-384", "1665", "1665"
 
-MLKEM768-X25519 is the same as X-Wing, which is stable.
+
+``Hybrid.MLKEM768_X25519`` is the same as X-Wing, and it is stable.
 
 .. warning::
-    MLKEM768-P256 and MLKEM1024-P384 are **provisional**, hence the suffix ``_DRAFT``
-    of their constants. Their definition comes from drafts that are not final yet:
-    revision 04 of `draft-irtf-cfrg-concrete-hybrid-kems`_
-    and revision 05 of `draft-ietf-hpke-pq`_.
+    ``Hybrid.MLKEM768_P256_DRAFT`` and ``Hybrid.MLKEM1024_P384_DRAFT`` are **provisional**:
+    they follow drafts that are not final yet (revision 04 of `draft-irtf-cfrg-concrete-hybrid-kems`_
+    and revision 05 of `draft-ietf-hpke-pq`_), so their keys and ciphertexts may not work
+    with the final standard. Once it is published, the constants without the suffix ``_DRAFT``
+    will be added, and the ``_DRAFT`` ones kept.
 
-    Once the drafts are final, the constants without the suffix
-    (``Hybrid.MLKEM768_P256`` and ``Hybrid.MLKEM1024_P384``) will be added.
-
-A private key is a **seed** of 32 random bytes:
-the ML-KEM key and the ECDH key are both derived from it.
-The two private keys are never used on their own.
+The private key is a 32-byte **seed**, from which both the ML-KEM and the ECDH private keys
+are derived (neither is available on its own).
 The public key is the ML-KEM public key, followed by the ECDH public key
-(32 bytes for X25519, an uncompressed SEC1 point for P-256 and P-384).
-
-With this module you can generate a new hybrid KEM key, and get its public key::
+(32 bytes for X25519, an uncompressed SEC1 point for P-256 and P-384)::
 
     >>> from Crypto.PublicKey import Hybrid
     >>>
     >>> key = Hybrid.generate(param_set=Hybrid.MLKEM768_X25519)
     >>> pub_key = key.public_key()
 
-To encrypt data with these keys, use :ref:`HPKE <hpke>` (:mod:`Crypto.Protocol.HPKE`).
-
-.. _hybrid_raw:
-
-Storing and exchanging the keys
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-A key is fully described by its parameter set and by one of two byte strings:
-
-* :attr:`HybridKey.seed`: the 32-byte **private** key,
-  from which all the components are derived;
-* :attr:`HybridKey.pk`: the **public**.
-
-:func:`construct` rebuilds the key from either of them::
-
-    >>> from Crypto.PublicKey import Hybrid
-    >>>
-    >>> key = Hybrid.generate(param_set=Hybrid.MLKEM768_X25519)
-    >>> seed = key.seed            # Keep it secret!
-    >>> pk = key.pk                # Give it to the senders
-    >>>
-    >>> key2 = Hybrid.construct(param_set=Hybrid.MLKEM768_X25519, seed=seed)
-    >>> pub_key = Hybrid.construct(param_set=Hybrid.MLKEM768_X25519, pk=pk)
-
-.. warning::
-    The seed is the private key, in the clear: protect it as such.
-    The byte strings do not say which parameter set they belong to:
-    store or agree on it separately.
+To encrypt data with these keys, use :ref:`HPKE <hpke_pq>` (:mod:`Crypto.Protocol.HPKE`).
 
 .. _hybrid_composite:
 
 Composite signatures
 --------------------
 
-The parameter sets ``Hybrid.MLDSA*`` are the composite ML-DSA signatures of `RFC 10073`_
-(see :doc:`../signature/composite` for signing):
+The parameter sets ``Hybrid.MLDSA*`` are the composite ML-DSA signatures of `RFC 10073`_:
+an ML-DSA signature and a traditional one (RSA, ECDSA or EdDSA), over the same message:
 
 .. csv-table::
    :header: Constant, Components, "Public key (bytes)", "Signature (bytes)"
@@ -117,19 +81,56 @@ The parameter sets ``Hybrid.MLDSA*`` are the composite ML-DSA signatures of `RFC
    "``Hybrid.MLDSA87_RSA4096_PSS_SHA512``", "ML-DSA-87 + RSA-PSS 4096", "3118", "5139"
    "``Hybrid.MLDSA87_ECDSA_P521_SHA512``", "ML-DSA-87 + ECDSA P-521", "2725", "up to 4766"
 
-For RSA, the size of the public key assumes the usual public exponent (65537).
 
-A private key is :attr:`HybridKey.sk`: the 32-byte ML-DSA seed followed by
-the traditional private key; the public key is :attr:`HybridKey.pk`.
-Both can be rebuilt with :func:`construct`, and the keys can be exported
-with :meth:`HybridKey.export_key` and imported with :func:`import_key`
-(PKCS#8, X.509 ``SubjectPublicKeyInfo`` and certificates)::
+For RSA, the size of the public key assumes the usual exponent (65537),
+and generating a key takes longer (up to a few seconds).
+
+The private key is the 32-byte ML-DSA seed, followed by the traditional private key.
+The public key is the ML-DSA public key, followed by the traditional public key::
 
     >>> from Crypto.PublicKey import Hybrid
     >>>
     >>> key = Hybrid.generate(param_set=Hybrid.MLDSA65_ED25519_SHA512)
-    >>> pem = key.export_key(format="PEM", passphrase="secret")
-    >>> key2 = Hybrid.import_key(pem, "secret")
+    >>> pub_key = key.public_key()
+
+To sign and verify messages with these keys, use :doc:`Composite ML-DSA <../signature/composite>`
+(:mod:`Crypto.Signature.composite`).
+
+.. _hybrid_raw:
+
+Storing and exchanging the keys
+-------------------------------
+
+Any hybrid key is fully described by its parameter set and by one of its raw byte strings:
+
+* the **private** key: :attr:`HybridKey.seed` for a hybrid KEM, :attr:`HybridKey.sk` for a composite signature;
+* the **public** key: :attr:`HybridKey.pk`.
+
+:func:`construct` rebuilds the key from either of them::
+
+    >>> key = Hybrid.generate(param_set=Hybrid.MLKEM768_X25519)
+    >>> seed, pk = key.seed, key.pk
+    >>>
+    >>> key2 = Hybrid.construct(param_set=Hybrid.MLKEM768_X25519, seed=seed)
+    >>> pub_key = Hybrid.construct(param_set=Hybrid.MLKEM768_X25519, pk=pk)
+
+.. warning::
+    The private byte strings are the private key in the clear: protect them.
+    No byte string says which parameter set it belongs to: store or agree on it separately.
+
+Composite signature keys can also be exported with :meth:`HybridKey.export_key`
+and imported with :func:`import_key`, in DER or PEM: PKCS#8 for the private key
+(optionally encrypted with a passphrase), X.509 ``SubjectPublicKeyInfo`` for the public key.
+:func:`import_key` also reads the public key from an X.509 certificate::
+
+    >>> key = Hybrid.generate(param_set=Hybrid.MLDSA65_ED25519_SHA512)
+    >>> priv_pem = key.export_key(format="PEM", passphrase="secret")
+    >>> pub_pem = key.public_key().export_key(format="PEM")
+    >>>
+    >>> key2 = Hybrid.import_key(priv_pem, "secret")
+    >>> pub_key = Hybrid.import_key(pub_pem)
+
+Hybrid KEM keys have no such format yet: :meth:`HybridKey.export_key` raises :class:`ValueError`.
 
 .. _`RFC 10073`: https://www.rfc-editor.org/rfc/rfc10073.html
 .. _`draft-irtf-cfrg-concrete-hybrid-kems`: https://datatracker.ietf.org/doc/draft-irtf-cfrg-concrete-hybrid-kems/

@@ -11,27 +11,28 @@ The keys are :ref:`hybrid keys <hybrid_composite>` (:mod:`Crypto.PublicKey.Hybri
 and their parameter set selects the combination:
 
 .. csv-table::
-   :header: Parameter set, Traditional signature, Pre-hash, "Signature (bytes)"
+   :header: Parameter set, Traditional signature, Pre-hash
    :class: compact-table
 
-   "``Hybrid.MLDSA44_RSA2048_PSS_SHA256``", "RSASSA-PSS, SHA-256, 2048-bit key", "SHA-256", "2676"
-   "``Hybrid.MLDSA44_RSA2048_PKCS15_SHA256``", "RSASSA-PKCS1-v1_5, SHA-256, 2048-bit key", "SHA-256", "2676"
-   "``Hybrid.MLDSA44_ED25519_SHA512``", "Ed25519", "SHA-512", "2484"
-   "``Hybrid.MLDSA44_ECDSA_P256_SHA256``", "ECDSA, SHA-256, NIST P-256", "SHA-256", "up to 2492"
-   "``Hybrid.MLDSA65_RSA3072_PSS_SHA512``", "RSASSA-PSS, SHA-256, 3072-bit key", "SHA-512", "3693"
-   "``Hybrid.MLDSA65_RSA3072_PKCS15_SHA512``", "RSASSA-PKCS1-v1_5, SHA-256, 3072-bit key", "SHA-512", "3693"
-   "``Hybrid.MLDSA65_RSA4096_PSS_SHA512``", "RSASSA-PSS, SHA-384, 4096-bit key", "SHA-512", "3821"
-   "``Hybrid.MLDSA65_RSA4096_PKCS15_SHA512``", "RSASSA-PKCS1-v1_5, SHA-384, 4096-bit key", "SHA-512", "3821"
-   "``Hybrid.MLDSA65_ECDSA_P256_SHA512``", "ECDSA, SHA-256, NIST P-256", "SHA-512", "up to 3381"
-   "``Hybrid.MLDSA65_ECDSA_P384_SHA512``", "ECDSA, SHA-384, NIST P-384", "SHA-512", "up to 3413"
-   "``Hybrid.MLDSA65_ED25519_SHA512``", "Ed25519", "SHA-512", "3373"
-   "``Hybrid.MLDSA87_ECDSA_P384_SHA512``", "ECDSA, SHA-384, NIST P-384", "SHA-512", "up to 4731"
-   "``Hybrid.MLDSA87_ED448_SHAKE256``", "Ed448", "SHAKE256 (64 bytes)", "4741"
-   "``Hybrid.MLDSA87_RSA3072_PSS_SHA512``", "RSASSA-PSS, SHA-256, 3072-bit key", "SHA-512", "5011"
-   "``Hybrid.MLDSA87_RSA4096_PSS_SHA512``", "RSASSA-PSS, SHA-384, 4096-bit key", "SHA-512", "5139"
-   "``Hybrid.MLDSA87_ECDSA_P521_SHA512``", "ECDSA, SHA-512, NIST P-521", "SHA-512", "up to 4766"
+   "``Hybrid.MLDSA44_RSA2048_PSS_SHA256``", "RSASSA-PSS, SHA-256, 2048-bit key", "SHA-256"
+   "``Hybrid.MLDSA44_RSA2048_PKCS15_SHA256``", "RSASSA-PKCS1-v1_5, SHA-256, 2048-bit key", "SHA-256"
+   "``Hybrid.MLDSA44_ED25519_SHA512``", "Ed25519", "SHA-512"
+   "``Hybrid.MLDSA44_ECDSA_P256_SHA256``", "ECDSA, SHA-256, NIST P-256", "SHA-256"
+   "``Hybrid.MLDSA65_RSA3072_PSS_SHA512``", "RSASSA-PSS, SHA-256, 3072-bit key", "SHA-512"
+   "``Hybrid.MLDSA65_RSA3072_PKCS15_SHA512``", "RSASSA-PKCS1-v1_5, SHA-256, 3072-bit key", "SHA-512"
+   "``Hybrid.MLDSA65_RSA4096_PSS_SHA512``", "RSASSA-PSS, SHA-384, 4096-bit key", "SHA-512"
+   "``Hybrid.MLDSA65_RSA4096_PKCS15_SHA512``", "RSASSA-PKCS1-v1_5, SHA-384, 4096-bit key", "SHA-512"
+   "``Hybrid.MLDSA65_ECDSA_P256_SHA512``", "ECDSA, SHA-256, NIST P-256", "SHA-512"
+   "``Hybrid.MLDSA65_ECDSA_P384_SHA512``", "ECDSA, SHA-384, NIST P-384", "SHA-512"
+   "``Hybrid.MLDSA65_ED25519_SHA512``", "Ed25519", "SHA-512"
+   "``Hybrid.MLDSA87_ECDSA_P384_SHA512``", "ECDSA, SHA-384, NIST P-384", "SHA-512"
+   "``Hybrid.MLDSA87_ED448_SHAKE256``", "Ed448", "SHAKE256 (64 bytes)"
+   "``Hybrid.MLDSA87_RSA3072_PSS_SHA512``", "RSASSA-PSS, SHA-256, 3072-bit key", "SHA-512"
+   "``Hybrid.MLDSA87_RSA4096_PSS_SHA512``", "RSASSA-PSS, SHA-384, 4096-bit key", "SHA-512"
+   "``Hybrid.MLDSA87_ECDSA_P521_SHA512``", "ECDSA, SHA-512, NIST P-521", "SHA-512"
 
 The two combinations of RFC 10073 with the brainpool curves are not supported.
+The sizes of the keys and of the signatures are in the :ref:`table of the hybrid keys <hybrid_composite>`.
 
 The message is first hashed with the *pre-hash* function of the parameter set.
 Its digest is then signed by both algorithms, together with a fixed prefix,

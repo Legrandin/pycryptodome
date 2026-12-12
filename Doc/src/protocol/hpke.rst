@@ -116,6 +116,8 @@ HPKE can also derive shared secret material without encrypting messages::
         # The receiver will create the same context with its private key
         # and call export() with the same context and length.
 
+.. _hpke_pq:
+
 Post-quantum HPKE
 ~~~~~~~~~~~~~~~~~
 
