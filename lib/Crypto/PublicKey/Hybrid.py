@@ -238,18 +238,24 @@ _kem_configs = {
 }
 
 
-# The traditional signature algorithms of the composites
-_RSA_PSS = "RSASSA-PSS"
-_RSA_PKCS15 = "RSASSA-PKCS1-v1_5"
-_ECDSA = "ECDSA"
-_EDDSA = "EdDSA"
+class _TradAlg(Enum):
+    """The traditional signature algorithms of the composites"""
+
+    RSA_PSS = "RSASSA-PSS"
+    RSA_PKCS15 = "RSASSA-PKCS1-v1_5"
+    ECDSA = "ECDSA"
+    EDDSA = "EdDSA"
+
+    @property
+    def is_rsa(self) -> bool:
+        return self in (_TradAlg.RSA_PSS, _TradAlg.RSA_PKCS15)
 
 
 class _SigConfig(NamedTuple):
     oid: str
     pq: MLDSA.ParamSet
     # The traditional component
-    trad: str  # One of the algorithms above
+    trad: _TradAlg
     curve: str  # For ECDSA and EdDSA ("" for RSA)
     rsa_bits: int  # For RSA (0 otherwise)
     trad_hash: Optional[ModuleType]  # The hash of ECDSA or RSA (None for EdDSA)
@@ -264,7 +270,7 @@ _sig_configs = {
     ParamSet.MLDSA44_RSA2048_PSS_SHA256: _SigConfig(
         "1.3.6.1.5.5.7.6.37",
         MLDSA.ML_DSA_44,
-        _RSA_PSS,
+        _TradAlg.RSA_PSS,
         "",
         2048,
         SHA256,
@@ -274,7 +280,7 @@ _sig_configs = {
     ParamSet.MLDSA44_RSA2048_PKCS15_SHA256: _SigConfig(
         "1.3.6.1.5.5.7.6.38",
         MLDSA.ML_DSA_44,
-        _RSA_PKCS15,
+        _TradAlg.RSA_PKCS15,
         "",
         2048,
         SHA256,
@@ -284,7 +290,7 @@ _sig_configs = {
     ParamSet.MLDSA44_ED25519_SHA512: _SigConfig(
         "1.3.6.1.5.5.7.6.39",
         MLDSA.ML_DSA_44,
-        _EDDSA,
+        _TradAlg.EDDSA,
         "Ed25519",
         0,
         None,
@@ -294,7 +300,7 @@ _sig_configs = {
     ParamSet.MLDSA44_ECDSA_P256_SHA256: _SigConfig(
         "1.3.6.1.5.5.7.6.40",
         MLDSA.ML_DSA_44,
-        _ECDSA,
+        _TradAlg.ECDSA,
         "NIST P-256",
         0,
         SHA256,
@@ -304,7 +310,7 @@ _sig_configs = {
     ParamSet.MLDSA65_RSA3072_PSS_SHA512: _SigConfig(
         "1.3.6.1.5.5.7.6.41",
         MLDSA.ML_DSA_65,
-        _RSA_PSS,
+        _TradAlg.RSA_PSS,
         "",
         3072,
         SHA256,
@@ -314,7 +320,7 @@ _sig_configs = {
     ParamSet.MLDSA65_RSA3072_PKCS15_SHA512: _SigConfig(
         "1.3.6.1.5.5.7.6.42",
         MLDSA.ML_DSA_65,
-        _RSA_PKCS15,
+        _TradAlg.RSA_PKCS15,
         "",
         3072,
         SHA256,
@@ -324,7 +330,7 @@ _sig_configs = {
     ParamSet.MLDSA65_RSA4096_PSS_SHA512: _SigConfig(
         "1.3.6.1.5.5.7.6.43",
         MLDSA.ML_DSA_65,
-        _RSA_PSS,
+        _TradAlg.RSA_PSS,
         "",
         4096,
         SHA384,
@@ -334,7 +340,7 @@ _sig_configs = {
     ParamSet.MLDSA65_RSA4096_PKCS15_SHA512: _SigConfig(
         "1.3.6.1.5.5.7.6.44",
         MLDSA.ML_DSA_65,
-        _RSA_PKCS15,
+        _TradAlg.RSA_PKCS15,
         "",
         4096,
         SHA384,
@@ -344,7 +350,7 @@ _sig_configs = {
     ParamSet.MLDSA65_ECDSA_P256_SHA512: _SigConfig(
         "1.3.6.1.5.5.7.6.45",
         MLDSA.ML_DSA_65,
-        _ECDSA,
+        _TradAlg.ECDSA,
         "NIST P-256",
         0,
         SHA256,
@@ -354,7 +360,7 @@ _sig_configs = {
     ParamSet.MLDSA65_ECDSA_P384_SHA512: _SigConfig(
         "1.3.6.1.5.5.7.6.46",
         MLDSA.ML_DSA_65,
-        _ECDSA,
+        _TradAlg.ECDSA,
         "NIST P-384",
         0,
         SHA384,
@@ -364,7 +370,7 @@ _sig_configs = {
     ParamSet.MLDSA65_ED25519_SHA512: _SigConfig(
         "1.3.6.1.5.5.7.6.48",
         MLDSA.ML_DSA_65,
-        _EDDSA,
+        _TradAlg.EDDSA,
         "Ed25519",
         0,
         None,
@@ -374,7 +380,7 @@ _sig_configs = {
     ParamSet.MLDSA87_ECDSA_P384_SHA512: _SigConfig(
         "1.3.6.1.5.5.7.6.49",
         MLDSA.ML_DSA_87,
-        _ECDSA,
+        _TradAlg.ECDSA,
         "NIST P-384",
         0,
         SHA384,
@@ -384,7 +390,7 @@ _sig_configs = {
     ParamSet.MLDSA87_ED448_SHAKE256: _SigConfig(
         "1.3.6.1.5.5.7.6.51",
         MLDSA.ML_DSA_87,
-        _EDDSA,
+        _TradAlg.EDDSA,
         "Ed448",
         0,
         None,
@@ -394,7 +400,7 @@ _sig_configs = {
     ParamSet.MLDSA87_RSA3072_PSS_SHA512: _SigConfig(
         "1.3.6.1.5.5.7.6.52",
         MLDSA.ML_DSA_87,
-        _RSA_PSS,
+        _TradAlg.RSA_PSS,
         "",
         3072,
         SHA256,
@@ -404,7 +410,7 @@ _sig_configs = {
     ParamSet.MLDSA87_RSA4096_PSS_SHA512: _SigConfig(
         "1.3.6.1.5.5.7.6.53",
         MLDSA.ML_DSA_87,
-        _RSA_PSS,
+        _TradAlg.RSA_PSS,
         "",
         4096,
         SHA384,
@@ -414,7 +420,7 @@ _sig_configs = {
     ParamSet.MLDSA87_ECDSA_P521_SHA512: _SigConfig(
         "1.3.6.1.5.5.7.6.54",
         MLDSA.ML_DSA_87,
-        _ECDSA,
+        _TradAlg.ECDSA,
         "NIST P-521",
         0,
         SHA512,
@@ -469,7 +475,7 @@ def _export_trad_public(cfg: _SigConfig, key: TradKey) -> bytes:
     """Encode a traditional public key: RSAPublicKey (PKCS#1) for RSA,
     an uncompressed point for ECDSA, and the RFC 8032 encoding for EdDSA."""
 
-    if cfg.trad in (_RSA_PSS, _RSA_PKCS15):
+    if cfg.trad.is_rsa:
         rsa_key = cast("RsaKey", key)
         return DerSequence([rsa_key.n, rsa_key.e]).encode()
     return cast("EccKey", key).public_key().export_key(format="raw")
@@ -480,7 +486,7 @@ def _export_trad_private(cfg: _SigConfig, key: TradKey) -> bytes:
     ECPrivateKey (RFC 5915) with the curve but without the public key for ECDSA,
     and the 32- or 57-byte seed for EdDSA."""
 
-    if cfg.trad in (_RSA_PSS, _RSA_PKCS15):
+    if cfg.trad.is_rsa:
         rsa_key = cast("RsaKey", key)
         return DerSequence(
             [
@@ -496,7 +502,7 @@ def _export_trad_private(cfg: _SigConfig, key: TradKey) -> bytes:
             ]
         ).encode()
     ecc_key = cast("EccKey", key)
-    if cfg.trad == _EDDSA:
+    if cfg.trad == _TradAlg.EDDSA:
         return ecc_key.seed
     d_len = (ecc_key._curve.order.size_in_bits() + 7) // 8
     return DerSequence(
@@ -509,7 +515,7 @@ def _export_trad_private(cfg: _SigConfig, key: TradKey) -> bytes:
 
 
 def _check_rsa_size(cfg: _SigConfig, key: TradKey) -> None:
-    if cfg.trad in (_RSA_PSS, _RSA_PKCS15) and cast("RsaKey", key).n.bit_length() != cfg.rsa_bits:
+    if cfg.trad.is_rsa and cast("RsaKey", key).n.bit_length() != cfg.rsa_bits:
         raise ValueError("The RSA modulus must be %d bits long" % cfg.rsa_bits)
 
 
@@ -518,9 +524,9 @@ def _import_trad_public(cfg: _SigConfig, encoded: bytes) -> TradKey:
 
     key: TradKey
     try:
-        if cfg.trad in (_RSA_PSS, _RSA_PKCS15):
+        if cfg.trad.is_rsa:
             key = RSA._import_pkcs1_public(encoded)
-        elif cfg.trad == _EDDSA:
+        elif cfg.trad == _TradAlg.EDDSA:
             key = eddsa.import_public_key(encoded)
             if key.curve != cfg.curve:
                 raise ValueError("Incorrect length")
@@ -529,11 +535,11 @@ def _import_trad_public(cfg: _SigConfig, encoded: bytes) -> TradKey:
                 raise ValueError("The point must be uncompressed")
             key = ECC.import_key(encoded, curve_name=cfg.curve)
     except (ValueError, IndexError, TypeError) as e:
-        raise ValueError("Invalid %s public key: %s" % (cfg.trad, e)) from e
+        raise ValueError("Invalid %s public key: %s" % (cfg.trad.value, e)) from e
 
     # Only the unique (DER) encoding is accepted
     if _export_trad_public(cfg, key) != encoded:
-        raise ValueError("Invalid %s public key: not in the canonical encoding" % cfg.trad)
+        raise ValueError("Invalid %s public key: not in the canonical encoding" % cfg.trad.value)
     _check_rsa_size(cfg, key)
     return key
 
@@ -543,9 +549,9 @@ def _import_trad_private(cfg: _SigConfig, encoded: bytes) -> TradKey:
 
     key: TradKey
     try:
-        if cfg.trad in (_RSA_PSS, _RSA_PKCS15):
+        if cfg.trad.is_rsa:
             key = RSA._import_pkcs1_private(encoded)
-        elif cfg.trad == _EDDSA:
+        elif cfg.trad == _TradAlg.EDDSA:
             seed_len = {"Ed25519": 32, "Ed448": 57}[cfg.curve]
             if len(encoded) != seed_len:
                 raise ValueError("It must be %d bytes long" % seed_len)
@@ -553,18 +559,18 @@ def _import_trad_private(cfg: _SigConfig, encoded: bytes) -> TradKey:
         else:
             key = ECC._import_rfc5915_der(encoded, None, curve_oid=ECC._curves[cfg.curve].oid)
     except (ValueError, IndexError, TypeError) as e:
-        raise ValueError("Invalid %s private key" % cfg.trad) from e
+        raise ValueError("Invalid %s private key" % cfg.trad.value) from e
 
     # Only the unique (DER) encoding is accepted: for ECDSA, also without
     # the (forbidden) public key and with the (mandatory) curve
     if not hmac.compare_digest(_export_trad_private(cfg, key), encoded):
-        raise ValueError("Invalid %s private key: not in the canonical encoding" % cfg.trad)
+        raise ValueError("Invalid %s private key: not in the canonical encoding" % cfg.trad.value)
     _check_rsa_size(cfg, key)
     return key
 
 
 def _generate_trad(cfg: _SigConfig, randfunc: RNG) -> TradKey:
-    if cfg.trad in (_RSA_PSS, _RSA_PKCS15):
+    if cfg.trad.is_rsa:
         return RSA.generate(cfg.rsa_bits, randfunc=randfunc, e=65537)
     return ECC.generate(curve=cfg.curve, randfunc=randfunc)
 
@@ -1019,17 +1025,17 @@ class HybridKey:
             signer_pq = mldsa.new(self._key_sig, context=cfg.label, randfunc=randfunc)
         sig_pq = signer_pq.sign(M_prime)
 
-        if cfg.trad == _EDDSA:
+        if cfg.trad == _TradAlg.EDDSA:
             sig_t = eddsa.new(cast("EccKey", self._key_t), "rfc8032").sign(M_prime)
         else:
             h = cast("ModuleType", cfg.trad_hash).new(M_prime)
-            if cfg.trad == _ECDSA:
+            if cfg.trad == _TradAlg.ECDSA:
                 ecc_key = cast("EccKey", self._key_t)
                 if deterministic:
                     sig_t = DSS.new(ecc_key, "deterministic-rfc6979", "der").sign(h)
                 else:
                     sig_t = DSS.new(ecc_key, "fips-186-3", "der", randfunc=randfunc).sign(h)
-            elif cfg.trad == _RSA_PKCS15:
+            elif cfg.trad == _TradAlg.RSA_PKCS15:
                 sig_t = pkcs1_15.new(cast("RsaKey", self._key_t)).sign(h)
             else:
                 # MGF1 with the same hash, and a salt as long as the digest (Section 6.1).
@@ -1053,13 +1059,13 @@ class HybridKey:
 
         try:
             mldsa.new(self._key_sig, context=cfg.label).verify(M_prime, sig_pq)
-            if cfg.trad == _EDDSA:
+            if cfg.trad == _TradAlg.EDDSA:
                 eddsa.new(cast("EccKey", self._key_t), "rfc8032").verify(M_prime, sig_t)
             else:
                 h = cast("ModuleType", cfg.trad_hash).new(M_prime)
-                if cfg.trad == _ECDSA:
+                if cfg.trad == _TradAlg.ECDSA:
                     DSS.new(cast("EccKey", self._key_t), "fips-186-3", "der").verify(h, sig_t)
-                elif cfg.trad == _RSA_PKCS15:
+                elif cfg.trad == _TradAlg.RSA_PKCS15:
                     pkcs1_15.new(cast("RsaKey", self._key_t)).verify(h, sig_t)
                 else:
                     pss.new(cast("RsaKey", self._key_t)).verify(h, sig_t)

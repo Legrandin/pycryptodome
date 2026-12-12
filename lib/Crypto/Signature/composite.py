@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Literal, Optional, Protocol, Union, cast
 
-from Crypto.PublicKey.Hybrid import _RSA_PSS, HybridKey, _SigConfig
+from Crypto.PublicKey.Hybrid import HybridKey, _SigConfig, _TradAlg
 from Crypto.Random import get_random_bytes
 from Crypto.Util._raw_api import is_buffer
 from Crypto.Util._typing import RNG, Buffer
@@ -200,7 +200,7 @@ def new(
     if deterministic and key.has_private():
         if randfunc is not None:
             raise ValueError("'randfunc' cannot be used for deterministic signatures")
-        if key._sig_cfg.trad == _RSA_PSS:
+        if key._sig_cfg.trad == _TradAlg.RSA_PSS:
             raise ValueError("RSASSA-PSS signatures cannot be deterministic")
     if randfunc is None:
         randfunc = get_random_bytes
