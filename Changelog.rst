@@ -21,6 +21,7 @@ New features
   as the new parameter sets ``Hybrid.MLDSA*`` of ``Crypto.PublicKey.Hybrid``
   (with ``export_key()`` and ``import_key()`` for PKCS#8 and X.509),
   and the new module ``Crypto.Signature.composite``. The brainpool combinations are not supported.
+* ``Crypto.Util.asn1``: the objects have a readable ``repr()``.
 * ``Crypto.Util.asn1``: the error messages show the tags, and the number of members
   found and expected.
 * ``Crypto.Util.asn1``: ``DerOctetString``, ``DerNull`` and ``DerSetOf`` accept

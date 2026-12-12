@@ -246,6 +246,24 @@ class DerObject:
             # Neither IMPLICIT nor EXPLICIT
             self._tag_octet = constructed_bit | asn1Id
 
+    def _repr_tags(self) -> list[str]:
+        """The IMPLICIT or EXPLICIT tag, as constructor arguments for repr()"""
+        if self._tag_octet is None:
+            return []
+        if hasattr(self, "_inner_tag_octet"):
+            return ["explicit=%d" % (self._tag_octet & 0x1F)]
+        if self._tag_octet & 0xC0 == 0x80:
+            return ["implicit=%d" % (self._tag_octet & 0x1F)]
+        return []
+
+    def _repr(self, *args: str) -> str:
+        return "%s(%s)" % (type(self).__name__, ", ".join(list(args) + self._repr_tags()))
+
+    def __repr__(self) -> str:
+        if self._tag_octet is None:
+            return "<%s>" % type(self).__name__
+        return "<%s tag=%s payload=%r>" % (type(self).__name__, _describe_tag(self._tag_octet), self.payload)
+
     def _convertTag(self, tag: Union[int, bytes]) -> int:
         """Check if *tag* is a real DER tag (5 bits).
         Convert it from a character to number if necessary.
@@ -416,6 +434,9 @@ class DerInteger(DerObject):
         DerObject.__init__(self, 0x02, b"", implicit, False, explicit)
         self.value = value  # The integer value
 
+    def __repr__(self) -> str:
+        return self._repr(repr(self.value))
+
     def encode(self) -> bytes:
         """Return the DER INTEGER, fully encoded as a
         binary string.
@@ -520,6 +541,9 @@ class DerBoolean(DerObject):
 
         DerObject.__init__(self, 0x01, b"", implicit, False, explicit)
         self.value = value  # The boolean value
+
+    def __repr__(self) -> str:
+        return self._repr(repr(self.value))
 
     def encode(self) -> bytes:
         """Return the DER BOOLEAN, fully encoded as a binary string."""
@@ -635,6 +659,9 @@ class DerSequence(DerObject):
                 self._seq = list(startSeq)
             except TypeError:
                 raise ValueError("The initial sequence is not iterable") from None
+
+    def __repr__(self) -> str:
+        return self._repr(repr(self._seq))
 
     # A few methods to make it behave like a python sequence
 
@@ -886,6 +913,9 @@ class DerOctetString(DerObject):
         """
         DerObject.__init__(self, 0x04, value, implicit, False, explicit)
 
+    def __repr__(self) -> str:
+        return self._repr(repr(self.payload))
+
 
 class DerNull(DerObject):
     """Class to model a DER NULL element."""
@@ -907,6 +937,9 @@ class DerNull(DerObject):
         """
 
         DerObject.__init__(self, 0x05, b"", implicit, False, explicit)
+
+    def __repr__(self) -> str:
+        return self._repr()
 
     def _decodeFromStream(self, s: BytesIO_EOF, strict: bool) -> None:
         """Decode a DER-encoded NULL from a file."""
@@ -974,6 +1007,9 @@ class DerObjectId(DerObject):
         """
         DerObject.__init__(self, 0x06, b"", implicit, False, explicit)
         self.value = value
+
+    def __repr__(self) -> str:
+        return self._repr(repr(self.value))
 
     def encode(self) -> bytes:
         """Return the DER OBJECT ID, fully encoded as a
@@ -1131,6 +1167,9 @@ class DerBitString(DerObject):
         else:
             self.value = value
 
+    def __repr__(self) -> str:
+        return self._repr(repr(self.value))
+
     def encode(self) -> bytes:
         """Return the DER BIT STRING, fully encoded as a
         byte string.
@@ -1232,6 +1271,9 @@ class DerSetOf(DerObject):
                 raise ValueError("The initial set is not iterable") from None
             for e in elements:
                 self.add(e)
+
+    def __repr__(self) -> str:
+        return self._repr(repr(self._seq))
 
     def __getitem__(self, n: int) -> DerSetElement:
         return self._seq[n]

@@ -1219,6 +1219,37 @@ class TestTagOptions:
                 der_type(implicit=1, explicit=2)
 
 
+class TestRepr:
+    @pytest.mark.parametrize(
+        "obj, text",
+        [
+            (DerInteger(5), "DerInteger(5)"),
+            (DerInteger(-5, explicit=3), "DerInteger(-5, explicit=3)"),
+            (DerBoolean(True), "DerBoolean(True)"),
+            (DerOctetString(b"\xaa", implicit=2), "DerOctetString(b'\\xaa', implicit=2)"),
+            (DerNull(), "DerNull()"),
+            (DerNull(explicit=0), "DerNull(explicit=0)"),
+            (DerObjectId("1.2.840.113549"), "DerObjectId('1.2.840.113549')"),
+            (DerBitString(b"\x01"), "DerBitString(b'\\x01')"),
+            (DerSequence([1, b"\x05\x00", DerNull()]), "DerSequence([1, b'\\x05\\x00', DerNull()])"),
+            (DerSetOf([1, 2], explicit=1), "DerSetOf([1, 2], explicit=1)"),
+            (DerObject(), "<DerObject>"),
+            (DerObject().decode(b"\x04\x01a"), "<DerObject tag=0x04 (OCTET STRING) payload=b'a'>"),
+            (DerObject().decode(b"\xa1\x00"), "<DerObject tag=0xa1 ([1]) payload=b''>"),
+        ],
+    )
+    def test_repr(self, obj, text):
+        assert repr(obj) == text
+
+    def test_eval(self):
+        # The repr of a type of this module rebuilds the same object
+        namespace = {
+            cls.__name__: cls for cls in (DerInteger, DerNull, DerObjectId, DerOctetString, DerSequence)
+        }
+        for obj in (DerInteger(7, implicit=1), DerSequence([1, DerNull(explicit=2)]), DerObjectId("2.5.4.3")):
+            assert eval(repr(obj), namespace).encode() == obj.encode()
+
+
 class TestErrorMessages:
     def test_tags(self):
         with pytest.raises(ValueError, match=r"tag 0x02 \(INTEGER\), expected 0x30 \(SEQUENCE\)"):
