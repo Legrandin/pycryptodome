@@ -1268,3 +1268,101 @@ class TestErrorMessages:
             DerSequence().decode(b"\x30\x00", nr_elements=2)
         with pytest.raises(ValueError, match=r"members \(0\) in the sequence, expected one of 1, 3$"):
             DerSequence().decode(b"\x30\x00", nr_elements=(3, 1))
+
+
+# One item of each type, two of them tagged
+ITEMS_DER = DerSequence(
+    [
+        DerObjectId("1.2.3.4"),
+        DerBitString(b"\x01\x02"),
+        DerInteger(5, explicit=0),
+        DerOctetString(b"\xaa"),
+        DerNull(),
+        DerSequence([1]),
+        DerSetOf([2]),
+        DerBoolean(True),
+        7,
+        DerBitString(b"\x03", implicit=1),
+    ]
+).encode()
+
+
+class TestDecodeItem:
+    def test_types(self):
+        seq = DerSequence().decode(ITEMS_DER, strict=True)
+        assert seq.decode_item(0, DerObjectId) == "1.2.3.4"
+        assert seq.decode_item(1, DerBitString) == b"\x01\x02"
+        assert seq.decode_item(2, DerInteger, explicit=0) == 5
+        assert seq.decode_item(3, DerOctetString) == b"\xaa"
+        assert seq.decode_item(4, DerNull) is None
+        inner = seq.decode_item(5, DerSequence, nr_elements=1)
+        assert isinstance(inner, DerSequence) and list(inner) == [1]
+        set_of = seq.decode_item(6, DerSetOf)
+        assert isinstance(set_of, DerSetOf) and list(set_of) == [2]
+        assert seq.decode_item(7, DerBoolean) is True
+        assert seq.decode_item(8, DerInteger) == 7
+        assert seq.decode_item(9, DerBitString, implicit=1) == b"\x03"
+        assert seq.decode_item(-1, DerBitString, implicit=1) == b"\x03"
+
+    def test_decode_items(self):
+        seq = DerSequence().decode(bytes.fromhex("300a06032a03040303000102"))
+        oid, bits = seq.decode_items(DerObjectId, DerBitString)
+        assert (oid, bits) == ("1.2.3.4", b"\x01\x02")
+        with pytest.raises(ValueError, match="expected 3"):
+            seq.decode_items(DerObjectId, DerBitString, DerNull)
+        with pytest.raises(ValueError):
+            seq.decode_items(DerObjectId)
+        with pytest.raises(ValueError):
+            seq.decode_items(DerBitString, DerObjectId)
+
+    @pytest.mark.parametrize(
+        "call",
+        [
+            lambda seq: seq.decode_item(10, DerNull),
+            lambda seq: seq.decode_item(-11, DerNull),
+            lambda seq: seq.decode_item(wrong("0"), DerObjectId),
+            lambda seq: seq.decode_item(0, DerBitString),
+            lambda seq: seq.decode_item(0, DerObjectId, explicit=0),
+            lambda seq: seq.decode_item(2, DerInteger),
+            lambda seq: seq.decode_item(2, DerInteger, explicit=1),
+            lambda seq: seq.decode_item(8, DerOctetString),
+            lambda seq: seq.decode_item(8, DerInteger, explicit=0),
+            lambda seq: seq.decode_item(5, DerSequence, nr_elements=2),
+            lambda seq: seq.decode_item(0, DerObjectId, nr_elements=1),
+            lambda seq: seq.decode_item(0, DerObjectId, explicit=0, implicit=0),
+            lambda seq: seq.decode_item(0, wrong(DerObject)),
+            lambda seq: seq.decode_item(0, wrong(int)),
+            lambda seq: seq.decode_item(0, wrong(DerObjectId())),
+            lambda seq: seq.decode_items(wrong(DerObjectId())),
+        ],
+    )
+    def test_errors(self, call):
+        seq = DerSequence().decode(ITEMS_DER)
+        with pytest.raises(ValueError):
+            call(seq)
+
+    def test_strict(self):
+        # SEQUENCE { SEQUENCE { INTEGER 1 with a leading zero }, [0] EXPLICIT INTEGER (same) }
+        der = bytes.fromhex("300c" + "300402020001" + "a00402020001")
+        loose = DerSequence().decode(der)
+        assert list(loose.decode_item(0, DerSequence)) == [1]
+        assert loose.decode_item(1, DerInteger, explicit=0) == 1
+        with pytest.raises(ValueError):
+            loose.decode_item(0, DerSequence, strict=True)
+
+        # The strict mode of the sequence is the default for its items, also nested
+        strict = DerSequence().decode(der, strict=True)
+        with pytest.raises(ValueError):
+            strict.decode_item(0, DerSequence)
+        with pytest.raises(ValueError):
+            strict.decode_item(1, DerInteger, explicit=0)
+        assert list(strict.decode_item(0, DerSequence, strict=False)) == [1]
+
+    def test_built_by_hand(self):
+        seq = DerSequence([DerObjectId("1.2.3"), b"\x05\x00", 7, DerInteger(9, explicit=1)])
+        assert seq.decode_item(0, DerObjectId) == "1.2.3"
+        assert seq.decode_item(1, DerNull) is None
+        assert seq.decode_item(2, DerInteger) == 7
+        assert seq.decode_item(3, DerInteger, explicit=1) == 9
+        with pytest.raises(ValueError):
+            DerSequence([wrong("x")]).decode_item(0, DerNull)

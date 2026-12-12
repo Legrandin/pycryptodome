@@ -24,7 +24,7 @@ from __future__ import annotations
 import operator
 import struct
 from collections.abc import Iterable, Iterator, Sequence
-from typing import Any, Optional, TypeVar, Union
+from typing import Any, Optional, TypeVar, Union, overload
 
 from Crypto.Util.number import bytes_to_long, long_to_bytes
 
@@ -649,6 +649,8 @@ class DerSequence(DerObject):
         """
 
         DerObject.__init__(self, 0x10, b"", implicit, True, explicit)
+        # Whether the sequence was decoded in strict mode
+        self._strict = False
         self._seq: list[Any]
         if startSeq is None:
             self._seq = []
@@ -756,6 +758,230 @@ class DerSequence(DerObject):
                 result.append(DerObject)
         return result
 
+    @overload
+    def decode_item(
+        self,
+        index: int,
+        der_type: type[DerInteger],
+        *,
+        explicit: Optional[int] = None,
+        implicit: Optional[int] = None,
+        strict: Optional[bool] = None,
+        nr_elements: None = None,
+    ) -> int: ...
+
+    @overload
+    def decode_item(
+        self,
+        index: int,
+        der_type: type[DerBoolean],
+        *,
+        explicit: Optional[int] = None,
+        implicit: Optional[int] = None,
+        strict: Optional[bool] = None,
+        nr_elements: None = None,
+    ) -> bool: ...
+
+    @overload
+    def decode_item(
+        self,
+        index: int,
+        der_type: type[DerObjectId],
+        *,
+        explicit: Optional[int] = None,
+        implicit: Optional[int] = None,
+        strict: Optional[bool] = None,
+        nr_elements: None = None,
+    ) -> str: ...
+
+    @overload
+    def decode_item(
+        self,
+        index: int,
+        der_type: type[Union[DerOctetString, DerBitString]],
+        *,
+        explicit: Optional[int] = None,
+        implicit: Optional[int] = None,
+        strict: Optional[bool] = None,
+        nr_elements: None = None,
+    ) -> bytes: ...
+
+    @overload
+    def decode_item(
+        self,
+        index: int,
+        der_type: type[DerNull],
+        *,
+        explicit: Optional[int] = None,
+        implicit: Optional[int] = None,
+        strict: Optional[bool] = None,
+        nr_elements: None = None,
+    ) -> None: ...
+
+    @overload
+    def decode_item(
+        self,
+        index: int,
+        der_type: type[DerSequence],
+        *,
+        explicit: Optional[int] = None,
+        implicit: Optional[int] = None,
+        strict: Optional[bool] = None,
+        nr_elements: Optional[Union[int, Iterable[int]]] = None,
+    ) -> DerSequence: ...
+
+    @overload
+    def decode_item(
+        self,
+        index: int,
+        der_type: type[DerSetOf],
+        *,
+        explicit: Optional[int] = None,
+        implicit: Optional[int] = None,
+        strict: Optional[bool] = None,
+        nr_elements: None = None,
+    ) -> DerSetOf: ...
+
+    @overload
+    def decode_item(
+        self,
+        index: int,
+        der_type: type[DerObject],
+        *,
+        explicit: Optional[int] = None,
+        implicit: Optional[int] = None,
+        strict: Optional[bool] = None,
+        nr_elements: Optional[Union[int, Iterable[int]]] = None,
+    ) -> Any: ...
+
+    def decode_item(
+        self,
+        index: int,
+        der_type: type[DerObject],
+        *,
+        explicit: Optional[int] = None,
+        implicit: Optional[int] = None,
+        strict: Optional[bool] = None,
+        nr_elements: Optional[Union[int, Iterable[int]]] = None,
+    ) -> Any:
+        """Decode one item of this sequence, as a DER element of the given type.
+
+        Args:
+          index (int):
+            The position of the item.
+          der_type (type):
+            The type of the item, a class of this module
+            like :class:`DerObjectId` or :class:`DerSequence`.
+          explicit (int):
+            The EXPLICIT tag of the item, if any.
+          implicit (int):
+            The IMPLICIT tag of the item, if any.
+          strict (bool):
+            Whether decoding must check for strict DER compliancy.
+            By default, the same as when this sequence was decoded.
+          nr_elements (int or list of int):
+            Only for a :class:`DerSequence`, the number of members it can have.
+
+        Returns:
+          The value of the item (an integer for :class:`DerInteger`,
+          a boolean for :class:`DerBoolean`, a string for :class:`DerObjectId`,
+          a byte string for :class:`DerOctetString` and :class:`DerBitString`,
+          ``None`` for :class:`DerNull`), or the decoded object itself for
+          :class:`DerSequence` and :class:`DerSetOf`.
+
+        Raises:
+          ValueError: if the item does not exist, if it is not of the given type,
+            or if it is not valid.
+
+        >>> from Crypto.Util.asn1 import DerSequence, DerObjectId, DerBitString
+        >>> from binascii import unhexlify
+        >>> seq = DerSequence().decode(unhexlify('300a06032a03040303000102'), strict=True)
+        >>> seq.decode_item(0, DerObjectId)
+        '1.2.3.4'
+        >>> seq.decode_item(1, DerBitString)
+        b'\\x01\\x02'
+        """
+
+        if not (isinstance(der_type, type) and issubclass(der_type, DerObject)) or der_type is DerObject:
+            raise ValueError("der_type must be one of the DER classes, like DerInteger")
+        if nr_elements is not None and not issubclass(der_type, DerSequence):
+            raise ValueError("nr_elements is only for a DerSequence")
+        if strict is None:
+            strict = self._strict
+
+        try:
+            item = self._seq[operator.index(index)]
+        except IndexError:
+            raise ValueError("The sequence has no item %r (it has %d)" % (index, len(self._seq))) from None
+        except TypeError:
+            raise ValueError("The index must be an integer") from None
+
+        # INTEGERs are already decoded
+        number = None if isinstance(item, (bytes, bytearray, memoryview, DerObject)) else _as_int(item)
+        if number is not None:
+            if der_type is not DerInteger or explicit is not None or implicit is not None:
+                raise ValueError("Item %d is an INTEGER, not a %s" % (index, der_type.__name__))
+            return number
+
+        if isinstance(item, (bytes, bytearray, memoryview)):
+            data = bytes(item)
+        elif isinstance(item, DerObject):
+            data = item.encode()
+        else:
+            raise ValueError("Item %d is not a DER element" % index)
+
+        tags: dict[str, Any] = {}
+        if explicit is not None:
+            tags["explicit"] = explicit
+        if implicit is not None:
+            tags["implicit"] = implicit
+        der_obj: Any = der_type(**tags)
+        try:
+            if nr_elements is not None:
+                der_obj.decode(data, strict=strict, nr_elements=nr_elements)
+            else:
+                der_obj.decode(data, strict=strict)
+        except ValueError as e:
+            raise ValueError("Item %d is not a valid %s: %s" % (index, der_type.__name__, e)) from e
+
+        if isinstance(der_obj, (DerSequence, DerSetOf)):
+            return der_obj
+        if isinstance(der_obj, DerOctetString):
+            return der_obj.payload
+        if isinstance(der_obj, DerNull):
+            return None
+        return getattr(der_obj, "value", der_obj)
+
+    def decode_items(self, *der_types: type[DerObject]) -> list[Any]:
+        """Decode all the items of this sequence, one type for each item.
+
+        The number of types must match the number of items.
+        The items are decoded as with :meth:`decode_item`.
+
+        Args:
+          der_types (type):
+            The type of each item, like :class:`DerObjectId` or :class:`DerSequence`.
+
+        Returns:
+          The list of the values of the items.
+
+        Raises:
+          ValueError: if the number of items is not the number of types,
+            or an item is not of its type, or it is not valid.
+
+        >>> from Crypto.Util.asn1 import DerSequence, DerObjectId, DerBitString
+        >>> from binascii import unhexlify
+        >>> seq = DerSequence().decode(unhexlify('300a06032a03040303000102'))
+        >>> oid, bits = seq.decode_items(DerObjectId, DerBitString)
+        """
+
+        if len(der_types) != len(self._seq):
+            raise ValueError(
+                "Unexpected number of members (%d) in the sequence, expected %d"
+                % (len(self._seq), len(der_types))
+            )
+        return [self.decode_item(i, der_type) for i, der_type in enumerate(der_types)]
+
     def encode(self) -> bytes:
         """Return this DER SEQUENCE, fully encoded as a
         binary string.
@@ -816,6 +1042,7 @@ class DerSequence(DerObject):
                 raise ValueError("nr_elements must be an integer or a collection of integers") from None
             if not all(isinstance(x, int) for x in self._nr_elements):
                 raise ValueError("nr_elements must be an integer or a collection of integers")
+        self._strict = bool(strict)
         result = DerObject.decode(self, der_encoded, strict=strict)
 
         if only_ints_expected and not self.hasOnlyInts():

@@ -21,6 +21,10 @@ New features
   as the new parameter sets ``Hybrid.MLDSA*`` of ``Crypto.PublicKey.Hybrid``
   (with ``export_key()`` and ``import_key()`` for PKCS#8 and X.509),
   and the new module ``Crypto.Signature.composite``. The brainpool combinations are not supported.
+* ``Crypto.Util.asn1``: ``DerSequence.decode_item()`` decodes one item of a sequence
+  into its value, given its type and tag (e.g. ``seq.decode_item(2, DerObjectId, explicit=0)``),
+  and ``DerSequence.decode_items()`` decodes all the items at once.
+  The items inherit the strict mode of the sequence, and the errors are all ``ValueError``.
 * ``Crypto.Util.asn1``: the objects have a readable ``repr()``.
 * ``Crypto.Util.asn1``: the error messages show the tags, and the number of members
   found and expected.
