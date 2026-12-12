@@ -130,8 +130,8 @@ Formats for asymmetric keys
   also for ML-DSA, ML-KEM, SLH-DSA and composite ML-DSA keys
 * PKCS#1 (RSA) and SEC1 (ECC)
 * X.509 ``SubjectPublicKeyInfo``, and public keys in X.509 certificates (import only)
-* OpenSSH: public keys (import and export), and private keys of RSA and ECC,
-  also encrypted (import only)
+* OpenSSH: public keys (import and export), and private keys of RSA, ECC
+  and ``ssh-mldsa44-ed25519`` (composite ML-DSA), also encrypted (import only)
 * Raw encoding of Ed25519, Ed448, X25519 and X448 keys, and of hybrid KEM keys
 
 Asymmetric encryption

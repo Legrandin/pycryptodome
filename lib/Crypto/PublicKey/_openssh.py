@@ -209,6 +209,8 @@ _CERT_TYPES = {
     b"ecdsa-sha2-nistp384-cert-v01@openssh.com": (b"ecdsa-sha2-nistp384", 2),
     b"ecdsa-sha2-nistp521-cert-v01@openssh.com": (b"ecdsa-sha2-nistp521", 2),
     b"ssh-ed25519-cert-v01@openssh.com": (b"ssh-ed25519", 1),  # public key
+    # draft-ietf-sshm-composite-sigs, Section 5.1
+    b"ssh-mldsa44-ed25519-cert": (b"ssh-mldsa44-ed25519", 1),  # composite public key
 }
 
 
@@ -223,7 +225,7 @@ def openssh_certificate_to_public_key(line: bytes) -> bytes:
     if b"\r" in line or b"\n" in line:
         raise ValueError("Invalid OpenSSH certificate: more than one line")
     parts = line.split(b" ", 2)
-    if not parts[0].endswith(b"-cert-v01@openssh.com"):
+    if not parts[0].endswith((b"-cert-v01@openssh.com", b"-cert")):
         raise ValueError("Not an OpenSSH certificate")
     if parts[0] not in _CERT_TYPES:
         raise ValueError("Unsupported type of OpenSSH certificate: %r" % parts[0][:64])
@@ -282,3 +284,44 @@ def openssh_certificate_to_public_key(line: bytes) -> bytes:
     key_blob = b"".join(struct.pack(">I", len(x)) + x for x in [key_type] + fields)
     result = [key_type, binascii.b2a_base64(key_blob, newline=False)]
     return b" ".join(result + parts[2:])
+
+
+def is_openssh_certificate(encoded: bytes) -> bool:
+    """True if the data starts with the type of an OpenSSH certificate"""
+
+    space = encoded.find(b" ")
+    return space > 0 and encoded[:space].endswith((b"-cert-v01@openssh.com", b"-cert"))
+
+
+def encode_openssh_public(key_type: str, fields: list[bytes]) -> str:
+    """The OpenSSH public key line for a key type and its fields (RFC 4253, Section 6.6)"""
+
+    blob = b"".join(struct.pack(">I", len(x)) + x for x in [key_type.encode("ascii")] + fields)
+    return key_type + " " + binascii.b2a_base64(blob, newline=False).decode("ascii") + "\n"
+
+
+def decode_openssh_public(encoded: bytes, nr_fields: int) -> tuple[str, list[bytes]]:
+    """Decode an OpenSSH public key line ``type base64 [comment]``:
+    return the key type and its fields (exactly ``nr_fields``)."""
+
+    line = encoded.rstrip(b"\r\n")
+    if b"\r" in line or b"\n" in line:
+        raise ValueError("Invalid OpenSSH public key: more than one line")
+    parts = line.split(b" ", 2)
+    if len(parts) < 2:
+        raise ValueError("Invalid OpenSSH public key: no data after the type")
+    try:
+        blob = binascii.a2b_base64(parts[1])
+    except binascii.Error:
+        raise ValueError("Invalid base64 in the OpenSSH public key") from None
+
+    key_type, data = read_bytes(blob)
+    if key_type != parts[0]:
+        raise ValueError("Invalid OpenSSH public key: its data has another type (%r)" % key_type[:64])
+    fields = []
+    for _ in range(nr_fields):
+        field, data = read_bytes(data)
+        fields.append(field)
+    if data:
+        raise ValueError("Invalid OpenSSH public key: too much data")
+    return key_type.decode("latin-1"), fields

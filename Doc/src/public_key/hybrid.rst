@@ -135,7 +135,22 @@ and imported with :func:`import_key`, in DER or PEM: PKCS#8 for the private key
 
 Hybrid KEM keys have no such format yet: :meth:`HybridKey.export_key` raises :class:`ValueError`.
 
+OpenSSH 10.6 and later support the key type ``ssh-mldsa44-ed25519``
+(`draft-ietf-sshm-composite-sigs`_), which is ``Hybrid.MLDSA44_ED25519_SHA512``.
+:func:`import_key` reads its keys as written by ``ssh-keygen``:
+public key lines, certificates (only the public key is used) and private keys,
+also encrypted. Public keys can be exported with ``format="OpenSSH"``::
+
+    key = Hybrid.import_key(open("id_mldsa44_ed25519").read(), "passphrase")
+    line = key.public_key().export_key(format="OpenSSH")
+
+An SSH signature of type ``ssh-mldsa44-ed25519`` is a composite signature
+with an empty context (:mod:`Crypto.Signature.composite`).
+The draft also defines ``ssh-mldsa87-p384`` (``Hybrid.MLDSA87_ECDSA_P384_SHA512``),
+which is not supported yet in the OpenSSH formats.
+
 .. _`RFC 10073`: https://www.rfc-editor.org/rfc/rfc10073.html
+.. _`draft-ietf-sshm-composite-sigs`: https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/
 .. _`draft-irtf-cfrg-concrete-hybrid-kems`: https://datatracker.ietf.org/doc/draft-irtf-cfrg-concrete-hybrid-kems/
 .. _`draft-ietf-hpke-pq`: https://datatracker.ietf.org/doc/draft-ietf-hpke-pq/
 .. _`draft-ietf-lamps-pq-composite-kem`: https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-kem/

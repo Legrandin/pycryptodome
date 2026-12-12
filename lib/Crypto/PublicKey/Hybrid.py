@@ -430,6 +430,13 @@ _sig_configs = {
 }
 
 
+# The OpenSSH key types of the composites (draft-ietf-sshm-composite-sigs):
+# the raw public and private keys are the same as in RFC 10073
+_openssh_types = {
+    "ssh-mldsa44-ed25519": ParamSet.MLDSA44_ED25519_SHA512,
+}
+
+
 def _check_param_set(param_set: ParamSet) -> Union[_KEMConfig, _SigConfig]:
     if not isinstance(param_set, ParamSet):
         raise TypeError("The parameter set must be a member of Crypto.PublicKey.Hybrid.ParamSet")
@@ -788,7 +795,7 @@ class HybridKey:
     def export_key(
         self,
         *,
-        format: Literal["PEM"],
+        format: Literal["PEM", "OpenSSH"],
         passphrase: Optional[Union[bytes, str]] = None,
         protection: Optional[str] = None,
         prot_params: Optional[ProtParams] = None,
@@ -837,6 +844,9 @@ class HybridKey:
             - ``'PEM'``: textual encoding of `RFC 7468`_, as a string,
               with the label ``PUBLIC KEY``, ``PRIVATE KEY`` or
               ``ENCRYPTED PRIVATE KEY``.
+            - ``'OpenSSH'``: (*public keys of* ``MLDSA44_ED25519_SHA512`` *only*)
+              an OpenSSH public key line of type ``ssh-mldsa44-ed25519``
+              (`draft-ietf-sshm-composite-sigs`_), as a string.
 
           passphrase (bytes or string):
             (*Private keys only*) The passphrase to protect the private key
@@ -873,18 +883,30 @@ class HybridKey:
             exported in the clear!
 
         Returns:
-            ``bytes`` (for ``'DER'``) or a multi-line string (for ``'PEM'``)
+            ``bytes`` (for ``'DER'``), a multi-line string (for ``'PEM'``),
+            or a string with one line (for ``'OpenSSH'``)
             with the encoded key.
 
         .. _`RFC 10073`: https://www.rfc-editor.org/rfc/rfc10073.html
         .. _`PKCS#8`: https://www.rfc-editor.org/rfc/rfc5958.html
         .. _`RFC 7468`: https://www.rfc-editor.org/rfc/rfc7468.html
+        .. _`draft-ietf-sshm-composite-sigs`: https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/
         """
 
         from Crypto.IO import PEM
 
         if self._is_kem():
             raise ValueError("A hybrid KEM key has no standard encoding: store its 'sk' or its 'pk'")
+        if format == "OpenSSH" and (
+            passphrase is not None
+            or protection is not None
+            or prot_params is not None
+            or randfunc is not None
+            or threads != 1
+        ):
+            raise ValueError("The 'OpenSSH' format has no parameters (only public keys can be exported)")
+        if format == "OpenSSH":
+            return self._export_openssh()
         if format not in ("DER", "PEM"):
             raise ValueError("Unknown format '%s'" % format)
 
@@ -906,6 +928,17 @@ class HybridKey:
         else:
             label = "PRIVATE KEY"
         return PEM.encode(der, label) + "\n"
+
+    def _export_openssh(self) -> str:
+        from Crypto.PublicKey._openssh import encode_openssh_public
+
+        if self.has_private():
+            raise ValueError("Private keys cannot be exported in the 'OpenSSH' format")
+        for key_type, param_set in _openssh_types.items():
+            if param_set == self.param_set:
+                # string key_type, string composite public key (Section 4.1.3)
+                return encode_openssh_public(key_type, [self._pk])
+        raise ValueError("There is no OpenSSH key type for %s" % self.param_set.value)
 
     def _export_der(
         self,
@@ -1228,6 +1261,52 @@ def _import_der(
     raise ValueError("Not a DER-encoded composite ML-DSA key")
 
 
+def _import_openssh(
+    data: bytes, passphrase: Optional[Union[bytes, str]], max_iteration_count: Optional[int]
+) -> Optional[HybridKey]:
+    """Import an OpenSSH public key, certificate or private key,
+    or return ``None`` if the data is in none of those formats."""
+
+    from Crypto.IO import PEM
+    from Crypto.PublicKey._openssh import (
+        check_padding,
+        decode_openssh_public,
+        import_openssh_private_generic,
+        is_openssh_certificate,
+        openssh_certificate_to_public_key,
+        read_bytes,
+        read_string,
+    )
+
+    # Certificate: only the certified public key is used
+    if is_openssh_certificate(data):
+        data = openssh_certificate_to_public_key(data)
+
+    # Public key: string key_type, string composite public key
+    first = data.split(b" ", 1)[0].decode("latin-1")
+    if first in _openssh_types:
+        key_type, (pk,) = decode_openssh_public(data, 1)
+        return HybridKey(param_set=_openssh_types[key_type], pk=pk)
+    if first.startswith(("ssh-", "ecdsa-", "sk-")):
+        raise ValueError("Unsupported OpenSSH key type: %r" % first[:64])
+
+    # Private key (PROTOCOL.key in OpenSSH): string key_type, string composite public key,
+    # string composite private key (Section 4.1.4), string comment, padding
+    if data.lstrip().startswith(b"-----BEGIN OPENSSH PRIVATE KEY-----"):
+        blob, _, _ = PEM.decode(data.decode("latin-1"))
+        password = tobytes(passphrase) if passphrase is not None else b""
+        key_type, decrypted = import_openssh_private_generic(blob, password, max_iteration_count)
+        if key_type not in _openssh_types:
+            raise ValueError("Unsupported OpenSSH key type: %r" % key_type[:64])
+        pk, decrypted = read_bytes(decrypted)
+        sk, decrypted = read_bytes(decrypted)
+        _, padding = read_string(decrypted)
+        check_padding(padding)
+        return HybridKey(param_set=_openssh_types[key_type], sk=sk, pk=pk)
+
+    return None
+
+
 def import_key(
     encoded: Union[Buffer, str],
     passphrase: Optional[Union[bytes, str]] = None,
@@ -1254,7 +1333,15 @@ def import_key(
         * For a **private** key: a `PKCS#8`_ ``OneAsymmetricKey``
           (version 1 or 2, in the clear or encrypted).
 
-        The OID selects the parameter set.
+        Or, for the keys of OpenSSH (`draft-ietf-sshm-composite-sigs`_),
+        only of type ``ssh-mldsa44-ed25519`` (``MLDSA44_ED25519_SHA512``):
+
+        * A public key line, such as the content of ``~/.ssh/id_mldsa44_ed25519.pub``,
+          or a certificate line, such as the content of ``~/.ssh/id_mldsa44_ed25519-cert.pub``
+          (the certificate is not verified: only the public key is used).
+        * A private key (``OPENSSH PRIVATE KEY``), in the clear or encrypted.
+
+        The OID (or the OpenSSH key type) selects the parameter set.
         The parameters of the ``AlgorithmIdentifier`` must be absent
         (or ``NULL``, which is tolerated).
 
@@ -1268,13 +1355,13 @@ def import_key(
 
       passphrase (bytes or string):
         The passphrase to decrypt an encrypted private key
-        (`PKCS#8`_ ``EncryptedPrivateKeyInfo``).
+        (`PKCS#8`_ ``EncryptedPrivateKeyInfo``, or OpenSSH).
         It is ignored if the key is not encrypted.
 
       max_iteration_count (integer):
-        The maximum value allowed for the PBKDF2 iteration count or
-        the scrypt cost *N·r·p/8* (that is, *N* for the usual *r=8* and *p=1*)
-        of an encrypted private key.
+        The maximum value allowed for the PBKDF2 iteration count,
+        the scrypt cost *N·r·p/8* (that is, *N* for the usual *r=8* and *p=1*),
+        or the bcrypt rounds (OpenSSH) of an encrypted private key.
         A malicious key could require an extremely high number of
         iterations, tying up the CPU for hours.
         The default value is None: a limit for each KDF, which keeps
@@ -1310,12 +1397,18 @@ def import_key(
     .. _`RFC 10073`: https://www.rfc-editor.org/rfc/rfc10073.html
     .. _`PKCS#8`: https://www.rfc-editor.org/rfc/rfc5958.html
     .. _`RFC 7468`: https://www.rfc-editor.org/rfc/rfc7468.html
+    .. _`draft-ietf-sshm-composite-sigs`: https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/
     """
 
     from Crypto import PassphraseRequiredError
     from Crypto.IO import PEM, PKCS8
 
     PKCS8._check_kdf_params(max_iteration_count, threads, max_memory)
+
+    data = encoded.encode("ascii", "replace") if isinstance(encoded, str) else bytes(encoded)
+    openssh_key = _import_openssh(data, passphrase, max_iteration_count)
+    if openssh_key is not None:
+        return openssh_key
 
     if isinstance(encoded, str):
         text = encoded
