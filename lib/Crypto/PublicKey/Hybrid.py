@@ -21,15 +21,13 @@ __lazy_modules__ = [
     "Crypto.Math.Numbers",
     "Crypto.Protocol.DH",
     "Crypto.PublicKey",
-    "Crypto.PublicKey.ECC",
-    "Crypto.PublicKey.RSA",
     "Crypto.Signature",
 ]
 
 import hmac
 from enum import Enum
 from types import ModuleType
-from typing import TYPE_CHECKING, Any, Literal, NamedTuple, Optional, Union, overload
+from typing import TYPE_CHECKING, Any, Literal, NamedTuple, Optional, Union, cast, overload
 
 from Crypto.Hash import SHA3_256, SHA256, SHA384, SHA512, SHAKE256
 from Crypto.Math.Numbers import Integer
@@ -42,8 +40,6 @@ from Crypto.PublicKey import (
     _create_subject_public_key_info,
     _extract_subject_public_key_info,
 )
-from Crypto.PublicKey.ECC import EccKey
-from Crypto.PublicKey.RSA import RsaKey
 from Crypto.Random import get_random_bytes
 from Crypto.Signature import DSS, eddsa, mldsa, pkcs1_15, pss
 from Crypto.Util._bytes import tobytes
@@ -52,6 +48,8 @@ from Crypto.Util.asn1 import DerBitString, DerInteger, DerNull, DerObjectId, Der
 
 if TYPE_CHECKING:
     from Crypto.IO._PBES import ProtParams
+    from Crypto.PublicKey.ECC import EccKey
+    from Crypto.PublicKey.RSA import RsaKey
 
     TradKey = Union[EccKey, RsaKey]
 
@@ -438,8 +436,6 @@ def _random_scalar(cfg: _KEMConfig, seed: bytes) -> EccKey:
     """RandomScalar of the nominal group: return the private ECC key for a seed
     of Nseed bytes (rejection sampling for the NIST curves)."""
 
-    assert len(seed) == cfg.seed_len
-
     if cfg.curve == "Curve25519":
         return ECC.construct(curve="Curve25519", seed=seed)
 
@@ -474,10 +470,9 @@ def _export_trad_public(cfg: _SigConfig, key: TradKey) -> bytes:
     an uncompressed point for ECDSA, and the RFC 8032 encoding for EdDSA."""
 
     if cfg.trad in (_RSA_PSS, _RSA_PKCS15):
-        assert isinstance(key, RsaKey)
-        return DerSequence([key.n, key.e]).encode()
-    assert isinstance(key, EccKey)
-    return key.public_key().export_key(format="raw")
+        rsa_key = cast("RsaKey", key)
+        return DerSequence([rsa_key.n, rsa_key.e]).encode()
+    return cast("EccKey", key).public_key().export_key(format="raw")
 
 
 def _export_trad_private(cfg: _SigConfig, key: TradKey) -> bytes:
@@ -486,38 +481,35 @@ def _export_trad_private(cfg: _SigConfig, key: TradKey) -> bytes:
     and the 32- or 57-byte seed for EdDSA."""
 
     if cfg.trad in (_RSA_PSS, _RSA_PKCS15):
-        assert isinstance(key, RsaKey)
+        rsa_key = cast("RsaKey", key)
         return DerSequence(
             [
                 0,
-                key.n,
-                key.e,
-                key.d,
-                key.p,
-                key.q,
-                key.d % (key.p - 1),
-                key.d % (key.q - 1),
-                int(Integer(key.q).inverse(key.p)),
+                rsa_key.n,
+                rsa_key.e,
+                rsa_key.d,
+                rsa_key.p,
+                rsa_key.q,
+                rsa_key.d % (rsa_key.p - 1),
+                rsa_key.d % (rsa_key.q - 1),
+                int(Integer(rsa_key.q).inverse(rsa_key.p)),
             ]
         ).encode()
-    assert isinstance(key, EccKey)
+    ecc_key = cast("EccKey", key)
     if cfg.trad == _EDDSA:
-        return key.seed
-    d_len = (key._curve.order.size_in_bits() + 7) // 8
+        return ecc_key.seed
+    d_len = (ecc_key._curve.order.size_in_bits() + 7) // 8
     return DerSequence(
         [
             1,
-            DerOctetString(key._d.to_bytes(d_len)),
-            DerObjectId(key._curve.oid, explicit=0),
+            DerOctetString(ecc_key._d.to_bytes(d_len)),
+            DerObjectId(ecc_key._curve.oid, explicit=0),
         ]
     ).encode()
 
 
 def _check_rsa_size(cfg: _SigConfig, key: TradKey) -> None:
-    if cfg.trad not in (_RSA_PSS, _RSA_PKCS15):
-        return
-    assert isinstance(key, RsaKey)
-    if key.n.bit_length() != cfg.rsa_bits:
+    if cfg.trad in (_RSA_PSS, _RSA_PKCS15) and cast("RsaKey", key).n.bit_length() != cfg.rsa_bits:
         raise ValueError("The RSA modulus must be %d bits long" % cfg.rsa_bits)
 
 
@@ -978,8 +970,7 @@ class HybridKey:
         ss_pq, ct_pq = self._key_kem._encaps(randomness[:_MLKEM_COINS_LEN])
         eph_key = _random_scalar(cfg, randomness[_MLKEM_COINS_LEN:])
         ct_t = eph_key.public_key().export_key(format="raw")
-        assert isinstance(self._key_t, EccKey)
-        ss_t = _element_to_shared_secret(eph_key, self._key_t)
+        ss_t = _element_to_shared_secret(eph_key, cast("EccKey", self._key_t))
 
         return self._combine(ss_pq, ss_t, ct_t), ct_pq + ct_t
 
@@ -1002,9 +993,8 @@ class HybridKey:
 
         # prepareDecapsG (draft-irtf-cfrg-hybrid-kems, Section 5.1.1)
         ss_pq = self._key_kem._decaps(ct_pq)
-        assert isinstance(self._key_t, EccKey)
         try:
-            ss_t = _element_to_shared_secret(self._key_t, _import_point(cfg, ct_t))
+            ss_t = _element_to_shared_secret(cast("EccKey", self._key_t), _import_point(cfg, ct_t))
         except ValueError as ve:
             raise ValueError("Invalid ECDH point in the ciphertext") from ve
 
@@ -1029,26 +1019,22 @@ class HybridKey:
             signer_pq = mldsa.new(self._key_sig, context=cfg.label, randfunc=randfunc)
         sig_pq = signer_pq.sign(M_prime)
 
-        key_t = self._key_t
         if cfg.trad == _EDDSA:
-            assert isinstance(key_t, EccKey)
-            sig_t = eddsa.new(key_t, "rfc8032").sign(M_prime)
+            sig_t = eddsa.new(cast("EccKey", self._key_t), "rfc8032").sign(M_prime)
         else:
-            assert cfg.trad_hash is not None
-            h = cfg.trad_hash.new(M_prime)
+            h = cast("ModuleType", cfg.trad_hash).new(M_prime)
             if cfg.trad == _ECDSA:
-                assert isinstance(key_t, EccKey)
+                ecc_key = cast("EccKey", self._key_t)
                 if deterministic:
-                    sig_t = DSS.new(key_t, "deterministic-rfc6979", "der").sign(h)
+                    sig_t = DSS.new(ecc_key, "deterministic-rfc6979", "der").sign(h)
                 else:
-                    sig_t = DSS.new(key_t, "fips-186-3", "der", randfunc=randfunc).sign(h)
+                    sig_t = DSS.new(ecc_key, "fips-186-3", "der", randfunc=randfunc).sign(h)
             elif cfg.trad == _RSA_PKCS15:
-                assert isinstance(key_t, RsaKey)
-                sig_t = pkcs1_15.new(key_t).sign(h)
+                sig_t = pkcs1_15.new(cast("RsaKey", self._key_t)).sign(h)
             else:
-                # MGF1 with the same hash, and a salt as long as the digest (Section 6.1)
-                assert isinstance(key_t, RsaKey) and not deterministic
-                sig_t = pss.new(key_t, rand_func=randfunc).sign(h)
+                # MGF1 with the same hash, and a salt as long as the digest (Section 6.1).
+                # It cannot be deterministic: composite.new() rejects that.
+                sig_t = pss.new(cast("RsaKey", self._key_t), rand_func=randfunc).sign(h)
 
         # Composite-ML-DSA.SerializeSignatureValue (Section 4.3)
         return sig_pq + sig_t
@@ -1065,24 +1051,18 @@ class HybridKey:
             return False
         sig_pq, sig_t = signature[:sig_len_pq], signature[sig_len_pq:]
 
-        key_t = self._key_t
         try:
             mldsa.new(self._key_sig, context=cfg.label).verify(M_prime, sig_pq)
             if cfg.trad == _EDDSA:
-                assert isinstance(key_t, EccKey)
-                eddsa.new(key_t, "rfc8032").verify(M_prime, sig_t)
+                eddsa.new(cast("EccKey", self._key_t), "rfc8032").verify(M_prime, sig_t)
             else:
-                assert cfg.trad_hash is not None
-                h = cfg.trad_hash.new(M_prime)
+                h = cast("ModuleType", cfg.trad_hash).new(M_prime)
                 if cfg.trad == _ECDSA:
-                    assert isinstance(key_t, EccKey)
-                    DSS.new(key_t, "fips-186-3", "der").verify(h, sig_t)
+                    DSS.new(cast("EccKey", self._key_t), "fips-186-3", "der").verify(h, sig_t)
                 elif cfg.trad == _RSA_PKCS15:
-                    assert isinstance(key_t, RsaKey)
-                    pkcs1_15.new(key_t).verify(h, sig_t)
+                    pkcs1_15.new(cast("RsaKey", self._key_t)).verify(h, sig_t)
                 else:
-                    assert isinstance(key_t, RsaKey)
-                    pss.new(key_t).verify(h, sig_t)
+                    pss.new(cast("RsaKey", self._key_t)).verify(h, sig_t)
         except ValueError:
             return False
         return True
