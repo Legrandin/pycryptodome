@@ -270,10 +270,10 @@ class PBES1:
         """
 
         enc_private_key_info = DerSequence().decode(data, nr_elements=2)
-        encrypted_algorithm = DerSequence().decode(enc_private_key_info[0], nr_elements=2)
-        encrypted_data = DerOctetString().decode(enc_private_key_info[1]).payload
+        encrypted_algorithm = enc_private_key_info.decode_item(0, DerSequence, nr_elements=2)
+        encrypted_data = enc_private_key_info.decode_item(1, DerOctetString)
 
-        pbe_oid = DerObjectId().decode(encrypted_algorithm[0]).value
+        pbe_oid = encrypted_algorithm.decode_item(0, DerObjectId)
         cipher_params = {}
         hashmod: ModuleType
         module: ModuleType
@@ -310,8 +310,8 @@ class PBES1:
         else:
             raise PbesError("Unknown OID for PBES1")
 
-        pbe_params = DerSequence().decode(encrypted_algorithm[1], nr_elements=2)
-        salt = DerOctetString().decode(pbe_params[0]).payload
+        pbe_params = encrypted_algorithm.decode_item(1, DerSequence, nr_elements=2)
+        salt = pbe_params.decode_item(0, DerOctetString)
         iterations = pbe_params[1]
 
         if not isinstance(iterations, int) or iterations < 1:
@@ -569,25 +569,24 @@ class PBES2:
         """
 
         enc_private_key_info = DerSequence().decode(data, nr_elements=2)
-        enc_algo = DerSequence().decode(enc_private_key_info[0], nr_elements=2)
-        encrypted_data = DerOctetString().decode(enc_private_key_info[1]).payload
+        enc_algo = enc_private_key_info.decode_item(0, DerSequence, nr_elements=2)
+        encrypted_data = enc_private_key_info.decode_item(1, DerOctetString)
 
-        pbe_oid = DerObjectId().decode(enc_algo[0]).value
-        if pbe_oid != _OID_PBES2:
+        if enc_algo.decode_item(0, DerObjectId) != _OID_PBES2:
             raise PbesError("Not a PBES2 object")
 
-        pbes2_params = DerSequence().decode(enc_algo[1], nr_elements=2)
+        pbes2_params = enc_algo.decode_item(1, DerSequence, nr_elements=2)
 
         # Key Derivation Function selection
-        kdf_info = DerSequence().decode(pbes2_params[0], nr_elements=2)
-        kdf_oid = DerObjectId().decode(kdf_info[0]).value
+        kdf_info = pbes2_params.decode_item(0, DerSequence, nr_elements=2)
+        kdf_oid = kdf_info.decode_item(0, DerObjectId)
 
         kdf_key_length = None
 
         # We only support PBKDF2 or scrypt
         if kdf_oid == _OID_PBKDF2:
-            pbkdf2_params = DerSequence().decode(kdf_info[1], nr_elements=(2, 3, 4))
-            salt = DerOctetString().decode(pbkdf2_params[0]).payload
+            pbkdf2_params = kdf_info.decode_item(1, DerSequence, nr_elements=(2, 3, 4))
+            salt = pbkdf2_params.decode_item(0, DerOctetString)
             iteration_count = pbkdf2_params[1]
             if not isinstance(iteration_count, int) or iteration_count < 1:
                 raise PbesError("Invalid PBKDF2 iteration count")
@@ -595,21 +594,17 @@ class PBES2:
             left = len(pbkdf2_params) - 2
             idx = 2
 
-            if left > 0:
-                try:
-                    # Check if it's an INTEGER
-                    kdf_key_length = pbkdf2_params[idx] - 0
-                    left -= 1
-                    idx += 1
-                except TypeError:
-                    # keyLength is not present
-                    pass
+            # The optional keyLength (an INTEGER)
+            if left > 0 and isinstance(pbkdf2_params[idx], int):
+                kdf_key_length = pbkdf2_params[idx]
+                left -= 1
+                idx += 1
 
             # Default is HMAC-SHA1
             pbkdf2_prf_oid = _OID_HMAC_SHA1
             if left > 0:
-                pbkdf2_prf_algo_id = DerSequence().decode(pbkdf2_params[idx], nr_elements=(1, 2))
-                pbkdf2_prf_oid = DerObjectId().decode(pbkdf2_prf_algo_id[0]).value
+                pbkdf2_prf_algo_id = pbkdf2_params.decode_item(idx, DerSequence, nr_elements=(1, 2))
+                pbkdf2_prf_oid = pbkdf2_prf_algo_id.decode_item(0, DerObjectId)
 
             try:
                 hmac_hash_module_oid = Hash.HMAC._hmac2hash_oid[pbkdf2_prf_oid]
@@ -621,8 +616,8 @@ class PBES2:
             )
 
         elif kdf_oid == _OID_SCRYPT:
-            scrypt_params = DerSequence().decode(kdf_info[1], nr_elements=(4, 5))
-            salt = DerOctetString().decode(scrypt_params[0]).payload
+            scrypt_params = kdf_info.decode_item(1, DerSequence, nr_elements=(4, 5))
+            salt = scrypt_params.decode_item(0, DerOctetString)
             iteration_count, scrypt_r, scrypt_p = (scrypt_params[x] for x in (1, 2, 3))
 
             _check_scrypt_params(iteration_count, scrypt_r, scrypt_p)
@@ -637,8 +632,8 @@ class PBES2:
             raise PbesError("Unsupported PBES2 KDF")
 
         # Cipher selection
-        enc_info = DerSequence().decode(pbes2_params[1], nr_elements=2)
-        enc_oid = DerObjectId().decode(enc_info[0]).value
+        enc_info = pbes2_params.decode_item(1, DerSequence, nr_elements=2)
+        enc_oid = enc_info.decode_item(0, DerObjectId)
 
         aead = False
         module: ModuleType
@@ -689,7 +684,7 @@ class PBES2:
         if kdf_key_length and kdf_key_length != key_size:
             raise PbesError("Mismatch between PBES2 KDF parameters and selected cipher")
 
-        iv_nonce = DerOctetString().decode(enc_info[1]).payload
+        iv_nonce = enc_info.decode_item(1, DerOctetString)
 
         # Create cipher
         if kdf_oid == _OID_PBKDF2:
