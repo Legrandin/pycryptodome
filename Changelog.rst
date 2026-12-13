@@ -15,6 +15,9 @@ New features
   parameter as a boolean, so for that function ``True`` is still accepted and maps to ``FULL``
   and ``False`` to ``NONE``.
   Thanks to NathanReb for the idea.
+* GH#808: New function ``Crypto.Protocol.KDF.HKDF_expand()``, for the expand step of HKDF only,
+  when the secret is already a uniformly random key (for instance, in TLS 1.3 or MLS).
+  Thanks to crass for the idea.
 
 Resolved issues
 ---------------

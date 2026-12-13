@@ -33,6 +33,7 @@ from Crypto.Protocol.KDF import (
     HKDF,
     PBKDF1,
     PBKDF2,
+    HKDF_expand,
     SP800_108_Counter,
     _bcrypt_decode,
     bcrypt,
@@ -487,6 +488,74 @@ class TestHKDF:
         # Same output, but this time split over 3 keys
         key1, key2, key3 = HKDF(b"XXXXXX", 4, b"YYYY", SHA1, 3)
         assert (ref[:4], ref[4:8], ref[8:]) == (key1, key2, key3)
+
+
+class TestHKDFExpand:
+    # The pseudorandom keys (PRK) from RFC5869, Appendix A,
+    # in the same order as TestHKDF._test_vector
+    _prk = (
+        "077709362c2e32df0ddc3f0dc47bba6390b6c73bb50f9c3122ec844ad7c2b3e5",
+        "06a6b88c5853361a06104c9ceb35b45cef760014904671014a193f40c15fc244",
+        "19ef24a32c717b167f33a91d6f648bdf96596776afdb6377ac434c1c293ccb04",
+        "9b6c18c432a7bf8f0e71c8eb88f4b30baa2ba243",
+        "8adae09a2a307059478d309b26c4115a224cfaf6",
+        "da8c8a73c7fa77288ec6f5e7c297786aa0d32d01",
+        "2adccada18779e7c2077ad2eb19d3f3e731385dd",
+    )
+
+    @pytest.mark.parametrize("tv, prk", list(zip(TestHKDF._test_vector, _prk)))
+    def test_rfc5869(self, tv, prk):
+        hashmod, info, key_len, exp = tv[0], t2b(tv[3]), tv[4], t2b(tv[5])
+
+        assert HKDF_expand(t2b(prk), key_len, hashmod=hashmod, num_keys=1, context=info) == exp
+        assert HKDF_expand(bytearray(t2b(prk)), key_len, hashmod=hashmod, context=info) == exp
+        assert HKDF_expand(memoryview(t2b(prk)), key_len, hashmod=hashmod, context=info) == exp
+
+    def test_same_as_hkdf(self):
+        master, salt = b"M" * 20, b"S" * 16
+        prk = HMAC.new(salt, master, digestmod=SHA256).digest()
+        for key_len, num_keys in ((16, 1), (32, 3), (100, 2)):
+            assert HKDF_expand(prk, key_len, hashmod=SHA256, num_keys=num_keys, context=b"ctx") == HKDF(
+                master, key_len, salt, SHA256, num_keys, b"ctx"
+            )
+
+    def test_context(self):
+        prk = b"P" * 32
+        ref = HKDF_expand(prk, 32, hashmod=SHA256)
+        assert HKDF_expand(prk, 32, hashmod=SHA256, context=b"") == ref
+        assert HKDF_expand(prk, 32, hashmod=SHA256, context=b"x") != ref
+
+    def test_multiple_keys(self):
+        prk = b"P" * 32
+        ref = HKDF_expand(prk, 12, hashmod=SHA256)
+        assert HKDF_expand(prk, 6, hashmod=SHA256, num_keys=2) == [ref[:6], ref[6:]]
+        assert HKDF_expand(prk, 4, hashmod=SHA256, num_keys=3) == [ref[:4], ref[4:8], ref[8:]]
+
+    def test_short_prk(self):
+        with pytest.raises(ValueError, match="at least 32 bytes"):
+            HKDF_expand(b"P" * 31, 16, hashmod=SHA256)
+        with pytest.raises(ValueError, match="at least 20 bytes"):
+            HKDF_expand(b"", 16, hashmod=SHA1)
+        # Longer keys are fine
+        assert len(HKDF_expand(b"P" * 100, 16, hashmod=SHA256)) == 16
+
+    def test_keyword_only(self):
+        prk = b"P" * 32
+        with pytest.raises(TypeError):
+            HKDF_expand(prk, 16, SHA256)
+        with pytest.raises(TypeError):
+            HKDF_expand(prk, 16, SHA256, 1, b"ctx")
+        with pytest.raises(TypeError):
+            HKDF_expand(prk, 16)
+
+    def test_output_limit(self):
+        prk = b"P" * 32
+        assert len(HKDF_expand(prk, 255 * 32, hashmod=SHA256)) == 255 * 32
+        assert len(HKDF_expand(prk, 255 * 16, hashmod=SHA256, num_keys=2)[1]) == 255 * 16
+        with pytest.raises(ValueError):
+            HKDF_expand(prk, 255 * 32 + 1, hashmod=SHA256)
+        with pytest.raises(ValueError):
+            HKDF_expand(prk, 128 * 32, hashmod=SHA256, num_keys=2)
 
 
 class TestScrypt:
