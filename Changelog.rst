@@ -1,6 +1,15 @@
 Changelog
 =========
 
+Under development
++++++++++++++++++
+
+New features
+------------
+* GH#808: New function ``Crypto.Protocol.KDF.HKDF_expand()``, for the expand step of HKDF only,
+  when the secret is already a uniformly random key (for instance, in TLS 1.3 or MLS).
+  Thanks to crass for the idea.
+
 4.8.0 (13 December 2026)
 +++++++++++++++++++++++++
 
