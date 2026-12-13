@@ -77,6 +77,13 @@ To store a password, and check it later::
 
 The hash contains the parameters and the random salt: you only need to store it.
 
+.. note::
+    Argon2 cannot protect a private key encrypted with a password in the PKCS#8 format
+    (``EncryptedPrivateKeyInfo``), because no standard defines it for PKCS#8 yet:
+    PBES2 only has identifiers for PBKDF2 and scrypt.
+    For a memory-hard key derivation in PKCS#8, use scrypt
+    (see :ref:`the encryption parameters of PKCS#8 <enc_params>`).
+
 .. _argon2_profiles:
 
 Choosing the Argon2 parameters

@@ -118,7 +118,7 @@ Asymmetric keys (generation, import and export)
   Ed25519 or Ed448
 * :doc:`SLH-DSA </src/public_key/slhdsa>` (FIPS 205): all twelve parameter sets
   (SHA2 and SHAKE, small or fast), and the six of the SP 800-230 draft (experimental)
-* :doc:`DSA </src/public_key/dsa>` :legacy:`legacy:
+* :doc:`DSA </src/public_key/dsa>` :legacy:`legacy`
 * :doc:`ElGamal </src/public_key/elgamal>` :legacy:`legacy`
 
 Formats for asymmetric keys
