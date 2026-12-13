@@ -180,7 +180,8 @@ class TestImport:
 
         der = PKCS8.wrap(key.sk, oid, key_params=None, public_key=key.pk)
         assert Hybrid.import_key(der) == key
-        der = PKCS8.wrap(key.sk, oid, key_params=None, public_key=key.pk[:-1] + b"\x00")
+        # One bit flipped (overwriting the last byte would change nothing 1 time in 256)
+        der = PKCS8.wrap(key.sk, oid, key_params=None, public_key=key.pk[:-1] + bytes([key.pk[-1] ^ 1]))
         with pytest.raises(ValueError):
             Hybrid.import_key(der)
         der = PKCS8.wrap(key.sk, oid, key_params=None, public_key=other.pk)
