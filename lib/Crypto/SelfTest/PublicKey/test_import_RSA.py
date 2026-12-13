@@ -769,3 +769,125 @@ class TestImport_2048:
         key_ref = RSA.import_key(key_file_ref)
         key = RSA.import_key(key_file, b"secret")
         assert key_ref == key
+
+
+class TestKeyCheck:
+    """The parameter consistency_check of import_key() and construct(), with KeyCheck"""
+
+    @pytest.fixture
+    def primality_tests(self, monkeypatch):
+        """Count the calls to the primality test of the RSA module"""
+
+        calls = []
+        original = RSA.test_probable_prime
+
+        def counting(candidate, *args, **kwargs):
+            calls.append(candidate)
+            return original(candidate, *args, **kwargs)
+
+        monkeypatch.setattr(RSA, "test_probable_prime", counting)
+        return calls
+
+    @staticmethod
+    def composite_p_key():
+        """The components of a key whose p is composite, but that pass all the other checks"""
+
+        from Crypto.Math.Primality import generate_probable_prime
+        from Crypto.Util.number import GCD
+
+        e = 65537
+        while True:
+            p = int(generate_probable_prime(exact_bits=256)) * int(generate_probable_prime(exact_bits=256))
+            q = int(generate_probable_prime(exact_bits=512))
+            lcm = (p - 1) * (q - 1) // GCD(p - 1, q - 1)
+            if GCD(e, lcm) == 1:
+                break
+        return p * q, e, inverse(e, lcm), p, q
+
+    def test_formats(self, primality_tests):
+        key = RSA.generate(1024)
+        encodings = [
+            (key.export_key("PEM"), None),
+            (key.export_key("DER", pkcs=8), None),
+            (key.export_key("PEM", "secret", prot_params={"iteration_count": 1000}), "secret"),
+        ]
+        for encoded, passphrase in encodings:
+            del primality_tests[:]
+            assert RSA.import_key(encoded, passphrase) == key
+            assert len(primality_tests) == 2
+            del primality_tests[:]
+            assert RSA.import_key(encoded, passphrase, consistency_check=RSA.KeyCheck.FULL) == key
+            assert len(primality_tests) == 2
+            del primality_tests[:]
+            assert RSA.import_key(encoded, passphrase, consistency_check=RSA.KeyCheck.SKIP_PRIMES) == key
+            assert primality_tests == []
+
+    def test_openssh(self, primality_tests):
+        key_file = load_file("rsa2048_private_openssh.pem")
+        key = RSA.import_key(key_file)
+        assert len(primality_tests) == 2
+        del primality_tests[:]
+        assert RSA.import_key(key_file, consistency_check=RSA.KeyCheck.SKIP_PRIMES) == key
+        assert primality_tests == []
+
+    def test_public_key(self, primality_tests):
+        pub_key = RSA.generate(1024).public_key()
+        for fmt in ("PEM", "DER", "OpenSSH"):
+            assert (
+                RSA.import_key(pub_key.export_key(fmt), consistency_check=RSA.KeyCheck.SKIP_PRIMES) == pub_key
+            )
+        assert primality_tests == []
+
+    def test_import_key_values(self):
+        pem = RSA.generate(1024).export_key()
+        # An imported key is always checked
+        with pytest.raises(ValueError, match=r"KeyCheck\.NONE"):
+            RSA.import_key(pem, consistency_check=RSA.KeyCheck.NONE)
+        # Only KeyCheck values (not booleans or strings)
+        for value in (True, False, "full", None):
+            with pytest.raises(TypeError):
+                RSA.import_key(pem, consistency_check=value)
+
+    def test_construct_values(self, primality_tests):
+        key = RSA.generate(1024)
+        comps = [int(x) for x in (key.n, key.e, key.d, key.p, key.q)]
+
+        # True and False (as before) are the same as FULL and NONE
+        for value, nr_tests in ((True, 2), (RSA.KeyCheck.FULL, 2), (RSA.KeyCheck.SKIP_PRIMES, 0)):
+            del primality_tests[:]
+            assert RSA.construct(comps, value) == key
+            assert len(primality_tests) == nr_tests
+        del primality_tests[:]
+        assert RSA.construct(comps, consistency_check=False) == key
+        assert RSA.construct(comps, consistency_check=RSA.KeyCheck.NONE) == key
+        assert primality_tests == []
+
+    def test_composite_factor(self):
+        n, e, d, p, q = self.composite_p_key()
+
+        for value in (True, RSA.KeyCheck.FULL):
+            with pytest.raises(ValueError, match="RSA factor p is composite"):
+                RSA.construct([n, e, d, p, q], value)
+        key = RSA.construct([n, e, d, p, q], RSA.KeyCheck.SKIP_PRIMES)
+        assert key.has_private()
+
+        der = asn1.DerSequence([0, n, e, d, p, q, d % (p - 1), d % (q - 1), inverse(q, p)]).encode()
+        with pytest.raises(ValueError):
+            RSA.import_key(der)
+        assert RSA.import_key(der, consistency_check=RSA.KeyCheck.SKIP_PRIMES) == key
+
+    def test_other_checks_remain(self):
+        key = RSA.generate(1024)
+        n, e, d, p, q = (int(x) for x in (key.n, key.e, key.d, key.p, key.q))
+        skip = RSA.KeyCheck.SKIP_PRIMES
+
+        # Wrong modulus, wrong private exponent, inconsistent CRT values, even modulus, e = 1
+        for comps in ([n + 2, e, d, p, q], [n, e, d + 2, p, q]):
+            with pytest.raises(ValueError):
+                RSA.construct(comps, skip)
+        der = asn1.DerSequence([0, n, e, d, p, q, d % (p - 1), d % (q - 1), inverse(q, p) + 1]).encode()
+        with pytest.raises(ValueError):
+            RSA.import_key(der, consistency_check=skip)
+        for comps in ([n + 1, e], [n, 1]):
+            with pytest.raises(ValueError):
+                RSA.construct(comps, skip)
