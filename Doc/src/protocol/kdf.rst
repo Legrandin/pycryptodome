@@ -333,6 +333,33 @@ Example, for deriving two AES256 keys::
 
 .. autofunction:: Crypto.Protocol.KDF.HKDF
 
+.. _hkdf_expand:
+
+HKDF expand only
+~~~~~~~~~~~~~~~~
+
+HKDF has two steps.
+The first one (*extract*) turns the master secret into a uniformly random key,
+called the pseudorandom key (PRK).
+The second one (*expand*) derives the output keys from the PRK.
+
+If your secret is already a uniformly random key, you can skip the first step
+with :func:`HKDF_expand`. For instance, a key from a secure random generator,
+or a PRK that a protocol (like TLS 1.3, HPKE or MLS) defines and keeps
+for several derivations.
+For anything else, such as a Diffie-Hellman shared secret, use :func:`HKDF`.
+
+Example, for deriving two AES256 keys from a random master key::
+
+    from Crypto.Protocol.KDF import HKDF_expand
+    from Crypto.Hash import SHA512
+
+    # master_key: 64 random bytes, for instance from Crypto.Random.get_random_bytes()
+    enc_key = HKDF_expand(master_key, 32, hashmod=SHA512, context=b"encryption")
+    mac_key = HKDF_expand(master_key, 32, hashmod=SHA512, context=b"authentication")
+
+.. autofunction:: Crypto.Protocol.KDF.HKDF_expand
+
 .. _sp800-108-counter:
 
 SP 800-108 Counter Mode

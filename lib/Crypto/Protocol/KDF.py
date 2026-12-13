@@ -467,6 +467,81 @@ def HKDF(
     return list(kol[:num_keys])
 
 
+@overload
+def HKDF_expand(
+    prk: Buffer,
+    key_len: int,
+    *,
+    hashmod: ModuleType,
+    num_keys: Literal[1] = 1,
+    context: Optional[Buffer] = None,
+) -> bytes: ...
+
+
+@overload
+def HKDF_expand(
+    prk: Buffer,
+    key_len: int,
+    *,
+    hashmod: ModuleType,
+    num_keys: int,
+    context: Optional[Buffer] = None,
+) -> Union[bytes, list[bytes]]: ...
+
+
+def HKDF_expand(
+    prk: Buffer,
+    key_len: int,
+    *,
+    hashmod: ModuleType,
+    num_keys: int = 1,
+    context: Optional[Buffer] = None,
+) -> Union[bytes, list[bytes]]:
+    """Derive one or more keys from a uniformly random key,
+    with only the second step (*expand*) of the HKDF defined in RFC5869_.
+
+    Args:
+     prk (byte string):
+        The pseudorandom key: a secret that is already uniformly random,
+        such as a key from a secure random generator or the output
+        of a previous HKDF step.
+        It must be at least as long as the digest size of the chosen hash.
+        It must not be a password, nor a raw Diffie-Hellman shared secret
+        (use :func:`HKDF` for those).
+     key_len (integer):
+        The length in bytes of every derived key.
+     hashmod (module):
+        A cryptographic hash algorithm from :mod:`Crypto.Hash`.
+        :mod:`Crypto.Hash.SHA512` is a good choice.
+     num_keys (integer):
+        The number of keys to derive. Every key is :data:`key_len` bytes long.
+        The maximum cumulative length of all keys is
+        255 times the digest size.
+     context (byte string):
+        Optional identifier describing what the keys are used for
+        (the *info* parameter of RFC5869_).
+
+    Return:
+        A byte string, or a list of byte strings if :data:`num_keys` is larger than 1.
+
+    .. _RFC5869: https://www.rfc-editor.org/rfc/rfc5869
+    """
+
+    if len(prk) < hashmod.digest_size:
+        raise ValueError("The pseudorandom key must be at least %d bytes long" % hashmod.digest_size)
+    output_len = key_len * num_keys
+    if output_len > (255 * hashmod.digest_size):
+        raise ValueError("Too much secret data to derive")
+    if context is None:
+        context = b""
+
+    okm = _HKDF_expand(prk, context, output_len, hashmod)
+
+    if num_keys == 1:
+        return okm[:key_len]
+    return [okm[idx : idx + key_len] for idx in range(0, output_len, key_len)]
+
+
 def _PBKDF2_HMAC_SHA256_1(password: Union[str, Buffer], salt: Union[str, Buffer], dkLen: int) -> bytearray:
     """Same as ``PBKDF2(password, salt, dkLen, 1, hmac_hash_module=SHA256)``,
     but much faster: HMAC is computed directly on top of SHA-256,
