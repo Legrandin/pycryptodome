@@ -172,9 +172,24 @@ def test_errors(name):
     export(protection="PBKDF2WithHMAC-SHA256AndAES256-CBC")
     export(prot_params={"iteration_count": 2})
     export(passphrase="secret", prot_params={"iteration_count": 0})
-    export(passphrase="secret", prot_params={"iteration_count": (1 << 20) + 1})
+    # Above the limit of import_key() without max_iteration_count
+    export(passphrase="secret", prot_params={"iteration_count": 16385})
     export(passphrase="secret", prot_params={"iteration_count": "2"})
+    export(passphrase="secret", prot_params={"iteration_count": True})
     export(passphrase="secret", prot_params={"salt_size": 16})
+    export(threads=-3)
+    export(passphrase="secret", threads=-3)
+
+    # Without a passphrase, an empty prot_params is accepted
+    # if and only if PEM accepts it (ECC: yes, Hybrid: no)
+    try:
+        key.export_key(format="PEM", prot_params={})
+    except ValueError:
+        export(prot_params={})
+    else:
+        assert key.export_key(format="OpenSSH", prot_params={}).startswith(
+            "-----BEGIN OPENSSH PRIVATE KEY-----"
+        )
 
     if name != "mldsa44-ed25519":
         export(compress=True)

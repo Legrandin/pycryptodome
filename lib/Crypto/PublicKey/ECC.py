@@ -613,12 +613,14 @@ class EccKey:
             The defaults meet the OWASP recommendations (with the default
             ``protection``): there is no need to set them.
             With ``'OpenSSH'``, the only parameter is ``iteration_count``,
-            the bcrypt_pbkdf rounds (default: 32, like ``ssh-keygen``).
+            the bcrypt_pbkdf rounds (default: 32, like ``ssh-keygen``;
+            at most 16384, the limit of :func:`import_key` by default).
 
           randfunc (callable):
             (*Private keys only*)
             A function that returns random bytes, for the encryption
-            (salt and IV). By default, :func:`Crypto.Random.get_random_bytes`.
+            (salt and IV), and with ``'OpenSSH'`` for the check value
+            (also in the clear). By default, :func:`Crypto.Random.get_random_bytes`.
 
           threads (integer):
             (*Private keys only*)
@@ -695,7 +697,8 @@ class EccKey:
                     raise ValueError("'pkcs8' is not supported with the 'OpenSSH' format")
                 if compress:
                     raise ValueError("Private keys in the 'OpenSSH' format cannot be compressed")
-                return self._export_openssh_private(passphrase, protection, prot_params, randfunc)
+                # An empty prot_params counts as none, as with the other formats
+                return self._export_openssh_private(passphrase, protection, prot_params or None, randfunc)
             else:
                 raise ValueError("Private keys cannot be exported in the '%s' format" % ext_format)
         else:  # Public key

@@ -329,10 +329,11 @@ def decode_openssh_public(encoded: bytes, nr_fields: int) -> tuple[str, list[byt
     return key_type.decode("latin-1"), fields
 
 
-# The bcrypt_pbkdf rounds of an encrypted private key: the default and
-# the maximum of ssh-keygen (DEFAULT_ROUNDS and MAX_KDF_ROUNDS in sshkey.c)
+# The bcrypt_pbkdf rounds of an encrypted private key: the default of ssh-keygen
+# (DEFAULT_ROUNDS in sshkey.c), and at most the limit of the import without
+# max_iteration_count, so that an exported key can always be imported back
 _DEFAULT_EXPORT_ROUNDS = 32
-_MAX_EXPORT_ROUNDS = 1 << 20
+_MAX_EXPORT_ROUNDS = _DEFAULT_MAX_BCRYPT_ROUNDS
 
 
 def mpint_bytes(value: int) -> bytes:
@@ -366,7 +367,7 @@ def openssh_private_rounds(
     rounds = params.pop("iteration_count", _DEFAULT_EXPORT_ROUNDS)
     if params:
         raise ValueError("Unknown parameters for the 'OpenSSH' format: %s" % ", ".join(sorted(params)))
-    if not isinstance(rounds, int) or not 1 <= rounds <= _MAX_EXPORT_ROUNDS:
+    if isinstance(rounds, bool) or not isinstance(rounds, int) or not 1 <= rounds <= _MAX_EXPORT_ROUNDS:
         raise ValueError(
             "The bcrypt_pbkdf rounds ('iteration_count') must be between 1 and %d" % _MAX_EXPORT_ROUNDS
         )

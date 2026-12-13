@@ -870,7 +870,8 @@ class HybridKey:
             The defaults meet the OWASP recommendations (with the default
             ``protection``): there is no need to set them.
             With ``'OpenSSH'``, the only parameter is ``iteration_count``,
-            the bcrypt_pbkdf rounds (default: 32, like ``ssh-keygen``).
+            the bcrypt_pbkdf rounds (default: 32, like ``ssh-keygen``;
+            at most 16384, the limit of :func:`import_key` by default).
 
           randfunc (callable):
             (*Private keys only*) The RNG for the salt and the IV of the
@@ -904,6 +905,9 @@ class HybridKey:
         if self._is_kem():
             raise ValueError("A hybrid KEM key has no standard encoding: store its 'sk' or its 'pk'")
         if format == "OpenSSH" and self.has_private():
+            from Crypto.IO import PKCS8
+
+            PKCS8._check_kdf_params(threads=threads)
             if passphrase is not None:
                 passphrase = tobytes(passphrase)
             return self._export_openssh_private(passphrase, protection, prot_params, randfunc)
