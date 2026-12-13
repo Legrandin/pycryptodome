@@ -33,13 +33,15 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Optional, Union
 
-__all__ = ["generate", "construct", "import_key", "RsaKey", "oid"]
+__all__ = ["generate", "construct", "import_key", "RsaKey", "KeyCheck", "oid"]
 
 import binascii
+import functools
 import math
 import os
 import struct
 import threading
+from enum import Enum
 
 from Crypto import IncorrectPassphraseError, KdfLimitError, PassphraseRequiredError, Random
 from Crypto.Math.Numbers import Integer
@@ -79,6 +81,28 @@ if TYPE_CHECKING:
     from Crypto.IO._PBES import ProtParams
 
 Int = Union[int, Integer]
+
+
+class KeyCheck(Enum):
+    """How thoroughly :func:`construct` and :func:`import_key`
+    check that the components of a key are consistent."""
+
+    #: All the checks, including the primality of *p* and *q* for a private key (the default).
+    FULL = "full"
+    #: All the checks except the primality tests of *p* and *q*, which are the slowest part.
+    #: Only for a key from a trusted source (for instance, a key that
+    #: the application generated and stored itself).
+    SKIP_PRIMES = "skip-primes"
+    #: No checks at all (only for :func:`construct`).
+    NONE = "none"
+
+
+def _key_check(consistency_check: Union[bool, KeyCheck]) -> KeyCheck:
+    """The level of checks: a KeyCheck, or (for compatibility) True or False"""
+
+    if isinstance(consistency_check, KeyCheck):
+        return consistency_check
+    return KeyCheck.FULL if consistency_check else KeyCheck.NONE
 
 
 class RsaKey:
@@ -670,7 +694,7 @@ def construct(
         tuple[Int, Int, Int, Int, Int, Int],  # n, e, d, p, q, crt_q
         Sequence[Int],
     ],
-    consistency_check: bool = True,
+    consistency_check: Union[bool, KeyCheck] = KeyCheck.FULL,
 ) -> RsaKey:
     r"""Construct an RSA key from a tuple of valid RSA components.
 
@@ -703,9 +727,16 @@ def construct(
             6. CRT coefficient *u*, that is :math:`p^{-1} \text{mod }q`. Optional.
 
     Keyword Args:
-        consistency_check (boolean):
-            If ``True``, the library will verify that the provided components
-            fulfil the main RSA properties.
+        consistency_check (:class:`KeyCheck` or boolean):
+            How thoroughly the library verifies that the provided components
+            fulfil the main RSA properties:
+
+            - :attr:`KeyCheck.FULL` (default, or ``True``): all the checks,
+              including the primality of *p* and *q* for a private key;
+            - :attr:`KeyCheck.SKIP_PRIMES`: all the checks except the primality tests,
+              which are the slowest part, for a key from a trusted source
+              (for instance, a key that the application generated and stored itself);
+            - :attr:`KeyCheck.NONE` (or ``False``): no checks.
 
     Raises:
         ValueError: when the key being imported fails the most basic RSA validity checks.
@@ -776,7 +807,8 @@ def construct(
         key = RsaKey(n=n, e=e, d=d, p=p, q=q, u=u)
 
     # Verify consistency of the key
-    if consistency_check:
+    level = _key_check(consistency_check)
+    if level != KeyCheck.NONE:
         # Modulus and public exponent must be coprime
         if e <= 1 or e >= n:
             raise ValueError("Invalid RSA public exponent")
@@ -795,10 +827,11 @@ def construct(
             # Modulus must be product of 2 primes
             if p * q != n:
                 raise ValueError("RSA factors do not match modulus")
-            if test_probable_prime(p) == COMPOSITE:
-                raise ValueError("RSA factor p is composite")
-            if test_probable_prime(q) == COMPOSITE:
-                raise ValueError("RSA factor q is composite")
+            if level == KeyCheck.FULL:
+                if test_probable_prime(p) == COMPOSITE:
+                    raise ValueError("RSA factor p is composite")
+                if test_probable_prime(q) == COMPOSITE:
+                    raise ValueError("RSA factor q is composite")
             # See Carmichael theorem
             phi = (p - 1) * (q - 1)
             lcm = phi // (p - 1).gcd(q - 1)
@@ -814,7 +847,7 @@ def construct(
     return key
 
 
-def _import_pkcs1_private(encoded, *kwargs):
+def _import_pkcs1_private(encoded, *args, consistency_check=KeyCheck.FULL):
     # RSAPrivateKey ::= SEQUENCE {
     #           version Version,
     #           modulus INTEGER, -- n
@@ -831,7 +864,7 @@ def _import_pkcs1_private(encoded, *kwargs):
     der = DerSequence().decode(encoded, nr_elements=9, only_ints_expected=True)
     if der[0] != 0:
         raise ValueError("No PKCS#1 encoding of an RSA private key")
-    key = construct(der[1:6] + [Integer(der[4]).inverse(der[5])])
+    key = construct(der[1:6] + [Integer(der[4]).inverse(der[5])], consistency_check)
 
     # The CRT values are not used (the key computes its own from p, q and d),
     # but they must be consistent with the key, as other software relies on them.
@@ -866,7 +899,9 @@ def _import_x509_cert(encoded, *kwargs):
     return _import_subjectPublicKeyInfo(sp_info)
 
 
-def _import_pkcs8(encoded, passphrase, max_iteration_count=None, threads=1, max_memory=None):
+def _import_pkcs8(
+    encoded, passphrase, max_iteration_count=None, threads=1, max_memory=None, consistency_check=KeyCheck.FULL
+):
     from Crypto.IO import PKCS8
 
     oids = (oid, "1.2.840.113549.1.1.10")
@@ -879,14 +914,21 @@ def _import_pkcs8(encoded, passphrase, max_iteration_count=None, threads=1, max_
         raise ValueError("No PKCS#8 encoded RSA key")
     # The private key inside PKCS#8 is an RSAPrivateKey (RFC 8017),
     # and never another (possibly encrypted) container
-    return _import_pkcs1_private(k[1])
+    return _import_pkcs1_private(k[1], consistency_check=consistency_check)
 
 
-def _import_keyDER(extern_key, passphrase, max_iteration_count=None, threads=1, max_memory=None):
+def _import_keyDER(
+    extern_key,
+    passphrase,
+    max_iteration_count=None,
+    threads=1,
+    max_memory=None,
+    consistency_check=KeyCheck.FULL,
+):
     """Import an RSA key (public or private half), encoded in DER form."""
 
     decodings = (
-        _import_pkcs1_private,
+        functools.partial(_import_pkcs1_private, consistency_check=consistency_check),
         _import_pkcs1_public,
         _import_subjectPublicKeyInfo,
         _import_x509_cert,
@@ -899,7 +941,9 @@ def _import_keyDER(extern_key, passphrase, max_iteration_count=None, threads=1, 
             pass
 
     try:
-        return _import_pkcs8(extern_key, passphrase, max_iteration_count, threads, max_memory)
+        return _import_pkcs8(
+            extern_key, passphrase, max_iteration_count, threads, max_memory, consistency_check
+        )
     except (KdfLimitError, PassphraseRequiredError, IncorrectPassphraseError):
         raise
     except ValueError:
@@ -908,7 +952,7 @@ def _import_keyDER(extern_key, passphrase, max_iteration_count=None, threads=1, 
     raise ValueError("RSA key format is not supported")
 
 
-def _import_openssh_private_rsa(data, password, max_iteration_count=None):
+def _import_openssh_private_rsa(data, password, max_iteration_count=None, consistency_check=KeyCheck.FULL):
     from ._openssh import check_padding, import_openssh_private_generic, read_bytes, read_string
 
     ssh_name, decrypted = import_openssh_private_generic(data, password, max_iteration_count)
@@ -927,7 +971,7 @@ def _import_openssh_private_rsa(data, password, max_iteration_count=None):
     check_padding(padded)
 
     build = [Integer.from_bytes(x) for x in (n, e, d, q, p, iqmp)]
-    return construct(build)
+    return construct(build, consistency_check)
 
 
 def import_key(
@@ -937,6 +981,7 @@ def import_key(
     max_iteration_count: Optional[int] = None,
     threads: int = 1,
     max_memory: Optional[int] = None,
+    consistency_check: KeyCheck = KeyCheck.FULL,
 ) -> RsaKey:
     """Import an RSA key (public or private).
 
@@ -996,6 +1041,16 @@ def import_key(
         The default value is None (a limit of 256 MiB).
         Set it to ``0`` to disable the check.
 
+      consistency_check (:class:`KeyCheck`):
+        How thoroughly the key is checked:
+        :attr:`KeyCheck.FULL` (default) performs all the checks, including
+        the primality of the factors *p* and *q* of a private key, which takes
+        most of the time of the import.
+        :attr:`KeyCheck.SKIP_PRIMES` skips only the primality tests:
+        use it only for a key from a trusted source (for instance,
+        a key that the application generated and stored itself).
+        :attr:`KeyCheck.NONE` is not allowed: an imported key is always checked.
+
     Returns: An RSA key object (:class:`RsaKey`).
 
     Raises:
@@ -1018,6 +1073,10 @@ def import_key(
     from Crypto.IO import PEM, PKCS8
 
     PKCS8._check_kdf_params(max_iteration_count, threads, max_memory)
+    if not isinstance(consistency_check, KeyCheck):
+        raise TypeError("'consistency_check' must be a KeyCheck")
+    if consistency_check == KeyCheck.NONE:
+        raise ValueError("An imported key is always checked: 'consistency_check' cannot be KeyCheck.NONE")
     extern_key = tobytes(extern_key)
     if passphrase is not None:
         passphrase = tobytes(passphrase)
@@ -1032,7 +1091,9 @@ def import_key(
     if extern_key.startswith(b"-----BEGIN OPENSSH PRIVATE KEY"):
         text_encoded = extern_key.decode("latin-1")
         openssh_encoded, _marker, enc_flag = PEM.decode(text_encoded, passphrase)
-        result = _import_openssh_private_rsa(openssh_encoded, passphrase, max_iteration_count)
+        result = _import_openssh_private_rsa(
+            openssh_encoded, passphrase, max_iteration_count, consistency_check
+        )
         return result
 
     if extern_key.startswith(b"-----"):
@@ -1040,7 +1101,7 @@ def import_key(
         (der, _marker, enc_flag) = PEM.decode(extern_key.decode("latin-1"), passphrase)
         if enc_flag:
             passphrase = None
-        return _import_keyDER(der, passphrase, max_iteration_count, threads, max_memory)
+        return _import_keyDER(der, passphrase, max_iteration_count, threads, max_memory, consistency_check)
 
     if extern_key.startswith(b"ssh-rsa "):
         # This is probably an OpenSSH key
@@ -1052,7 +1113,9 @@ def import_key(
 
     if len(extern_key) > 0 and extern_key[0] == 0x30:
         # This is probably a DER encoded key
-        return _import_keyDER(extern_key, passphrase, max_iteration_count, threads, max_memory)
+        return _import_keyDER(
+            extern_key, passphrase, max_iteration_count, threads, max_memory, consistency_check
+        )
 
     raise ValueError("RSA key format is not supported")
 

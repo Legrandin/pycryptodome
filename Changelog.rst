@@ -1,6 +1,21 @@
 Changelog
 =========
 
+Under development
++++++++++++++++++
+
+New features
+------------
+* GH#33: optionally skip primality tests of *p* and *q* when importing an RSA private
+  key, to speed it up 20-45 times. Use it only for keys from a trusted source.
+  The parameter ``consistency_check`` of ``RSA.construct()`` and ``RSA.import_key()``
+  is an enum that can take the values ``KeyCheck.FULL`` (default) or ``KeyCheck.SKIP_PRIMES``.
+  ``RSA.construct()`` also accepts ``KeyCheck.NONE`` (no checks at all); ``RSA.import_key()``
+  does not, since an imported key is always checked. ``RSA.construct()`` already had the
+  parameter as a boolean, so for that function ``True`` is still accepted and maps to ``FULL``
+  and ``False`` to ``NONE``.
+  Thanks to NathanReb for the idea.
+
 4.8.0 (13 December 2026)
 +++++++++++++++++++++++++
 
