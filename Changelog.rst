@@ -1,6 +1,18 @@
 Changelog
 =========
 
+Under development
++++++++++++++++++
+
+New features
+------------
+* GH#33: New enum ``RSA.KeyCheck``, for the parameter ``consistency_check`` of ``RSA.construct()``
+  (which still accepts ``True`` and ``False``) and of ``RSA.import_key()`` (new).
+  With ``KeyCheck.SKIP_PRIMES``, the import of a private key skips the primality tests
+  of *p* and *q* (all the other checks still apply), so that it is 20-45x faster.
+  Use it only for keys from a trusted source. ``KeyCheck.FULL`` remains the default.
+  Thanks to NathanReb for the idea.
+
 4.8.0 (13 December 2026)
 +++++++++++++++++++++++++
 
