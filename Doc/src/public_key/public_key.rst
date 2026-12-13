@@ -51,7 +51,6 @@ Available key types
     slhdsa
     mlkem
     hybrid
-    dsa
 
 * :doc:`RSA keys <rsa>`
 * :doc:`Elliptic Curve keys <ecc>`
@@ -59,7 +58,6 @@ Available key types
 * :doc:`SLH-DSA keys (post-quantum) <slhdsa>`
 * :doc:`ML-KEM keys (post-quantum) <mlkem>`
 * :doc:`Hybrid keys (post-quantum + traditional) <hybrid>`
-* :doc:`DSA keys (obsolete) <dsa>`
 
 Obsolete key type
 -----------------
@@ -68,8 +66,10 @@ Obsolete key type
     :hidden:
 
     elgamal
+    dsa
 
 * :doc:`ElGamal keys <elgamal>`
+* :doc:`DSA keys <dsa>`
 
 
 .. _nist_security_categories:

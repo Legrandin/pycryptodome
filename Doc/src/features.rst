@@ -118,7 +118,7 @@ Asymmetric keys (generation, import and export)
   Ed25519 or Ed448
 * :doc:`SLH-DSA </src/public_key/slhdsa>` (FIPS 205): all twelve parameter sets
   (SHA2 and SHAKE, small or fast), and the six of the SP 800-230 draft (experimental)
-* :doc:`DSA </src/public_key/dsa>`
+* :doc:`DSA </src/public_key/dsa>` :legacy:`legacy:
 * :doc:`ElGamal </src/public_key/elgamal>` :legacy:`legacy`
 
 Formats for asymmetric keys
@@ -204,7 +204,7 @@ Implementation
 * AES uses the hardware instructions of the CPU when present (see below).
   Without them, it uses lookup tables in software, which are not constant time and
   can be exposed to cache-timing attacks from code running on the same machine.
-  AEGIS uses a bitsliced AES round instead, which is constant time.
+  AEGIS uses a multi-block bitsliced AES round instead, which is constant time.
 * Long messages can be processed on several CPU cores (parameter ``threads``):
   CTR, GCM, GCM-SIV and OCB modes, ChaCha20 and XChaCha20, KangarooTwelve, and scrypt;
   and so can Argon2 (the lanes) and SLH-DSA key generation and signing (the XMSS and FORS trees).
@@ -213,22 +213,25 @@ These CPU extensions are used when present:
 
 .. list-table::
     :header-rows: 1
-    :widths: 45 55
+    :widths: 30 70
 
     * - CPU extension
       - Speeds up
     * - AES-NI and CLMUL
       - AES, GCM, GCM-SIV, AEGIS
     * - ARMv8 Cryptography Extensions (64-bit ARM)
-      - AES, GCM, GCM-SIV, AEGIS, SHA-2, SLH-DSA (the SHA2 sets)
+      - AES, GCM, GCM-SIV, AEGIS, SHA-2, SLH-DSA (SHA2 sets only)
     * - NEON (64-bit ARM)
-      - KangarooTwelve, ML-KEM, ML-DSA, AEGIS (without AES instructions)
+      - KangarooTwelve, ML-KEM, ML-DSA, AEGIS (if AES instructions are not present)
     * - SHA extensions
       - SHA-224, SHA-256, SLH-DSA (the SHA2 sets)
     * - AVX2
       - SHA-3 and the other Keccak-based functions, ChaCha20, Salsa20, Argon2, ML-KEM, ML-DSA,
         SLH-DSA (with BMI1 and BMI2)
-    * - SSE2 (x86, selected at compile time)
+    * - SSE2 (x86, always selected at compile time)
       - ChaCha20, Salsa20, scrypt, Argon2, AEGIS (without AES-NI), big integers (32-bit only)
     * - BMI2 and ADX
       - Big integers, NIST curves
+    * - Multiple cores (parameter ``threads``)
+      - CTR, GCM, GCM-SIV and OCB modes, ChaCha20 and XChaCha20, KangarooTwelve, scrypt,
+        Argon2, SLH-DSA (key generation and signing)

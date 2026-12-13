@@ -70,3 +70,23 @@ table.compact-table {
 table.compact-table td {
     white-space: nowrap;
 }
+
+/* Introduction: a box (a table with one cell) on a pastel of the theme's teal */
+table.docutils.highlight-box {
+    box-shadow: none;
+}
+table.docutils.highlight-box td {
+    background: #f0fdfa;
+    border: 1px solid #99f6e4;
+    padding: 0.5em 1em;
+}
+@media (prefers-color-scheme: dark) {
+    body:not([data-theme="light"]) table.docutils.highlight-box td {
+        background: rgba(45, 212, 191, 0.1);
+        border-color: rgba(45, 212, 191, 0.35);
+    }
+}
+body[data-theme="dark"] table.docutils.highlight-box td {
+    background: rgba(45, 212, 191, 0.1);
+    border-color: rgba(45, 212, 191, 0.35);
+}

@@ -9,12 +9,16 @@ PyCryptodome
 
 PyCryptodome is a self-contained Python package of low-level
 cryptographic primitives: one ``pip install``, no system libraries,
-and a broad, consistent API from AES and RSA to HPKE, KangarooTwelve and post-quantum ML-DSA and SLH-DSA.
+and a broad, consistent API from AES and RSA to HPKE, KangarooTwelve, and Argon.
 
-Post-quantum: ML-DSA (FIPS 204) and SLH-DSA (FIPS 205) signatures, composite ML-DSA
-signatures with RSA, ECDSA or EdDSA (RFC 10073), and, in HPKE (RFC 9180),
-ML-KEM (FIPS 203) and the hybrid KEMs (X-Wing, and ML-KEM with P-256 or P-384),
-as in the draft ``draft-ietf-hpke-pq``.
+.. table::
+   :class: highlight-box
+
+   +-------------------------------------------------------------+
+   | Post-quantum: ML-KEM (FIPS 203) for HPKE, ML-DSA (FIPS 204) |
+   | and SLH-DSA (FIPS 205) signatures, Composite ML-DSA         |
+   | signatures (RFC 10073), and hybrid KEMs (like X-Wing).      |
+   +-------------------------------------------------------------+
 
 It supports Python 3.9 and newer, and PyPy.
 
