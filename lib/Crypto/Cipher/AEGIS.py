@@ -209,8 +209,10 @@ class AegisCipher:
 
         if Method.ENCRYPT not in self._next:
             raise TypeError("encrypt() can only be called after initialization or an update()")
+        # A call that fails leaves the state (and what can be called next) unchanged
+        ciphertext = self._crypt(self._lib.encrypt, plaintext, output, "plaintext")
         self._next = (Method.ENCRYPT, Method.DIGEST)
-        return self._crypt(self._lib.encrypt, plaintext, output, "plaintext")
+        return ciphertext
 
     @overload
     def decrypt(self, ciphertext: Buffer) -> bytes: ...
@@ -244,8 +246,10 @@ class AegisCipher:
 
         if Method.DECRYPT not in self._next:
             raise TypeError("decrypt() can only be called after initialization or an update()")
+        # A call that fails leaves the state (and what can be called next) unchanged
+        plaintext = self._crypt(self._lib.decrypt, ciphertext, output, "ciphertext")
         self._next = (Method.DECRYPT, Method.VERIFY)
-        return self._crypt(self._lib.decrypt, ciphertext, output, "ciphertext")
+        return plaintext
 
     def _compute_mac(self) -> bytes:
         if self._mac_tag is None:
@@ -362,7 +366,7 @@ class AegisCipher:
         Keyword Args:
           output(bytearray/memoryview): The location where the plaintext
             is written to. If ``None``, the plaintext is returned.
-            If the MAC does not match, the location is filled with zeroes.
+            If the verification fails for any reason, the location is filled with zeroes.
         Returns:
           If ``output`` is ``None``, the plaintext is returned as ``bytes``.
           Otherwise, ``None``.
@@ -374,8 +378,9 @@ class AegisCipher:
         plaintext = self.decrypt(ciphertext, output=output)
         try:
             self.verify(received_mac_tag)
-        except ValueError:
-            # Do not leave unauthenticated plaintext in the output
+        except BaseException:
+            # Do not leave unauthenticated plaintext in the output,
+            # whatever the error (also a TypeError for a bad tag)
             if output is not None:
                 output[:] = bytes(len(output))
             raise
