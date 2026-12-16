@@ -1,6 +1,13 @@
 Changelog
 =========
 
+Under development
++++++++++++++++++
+
+New features
+------------
+* Wheels for Linux RISC-V (riscv64).
+
 4.8.0 (13 December 2026)
 +++++++++++++++++++++++++
 

@@ -185,6 +185,34 @@ jobs:
       run: |
         python -m Crypto.SelfTest
 
+  build_linux_riscv:
+    needs: [ ruff, mypy ]
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository) }}
+    runs-on: ubuntu-24.04-riscv
+    timeout-minutes: 240
+    strategy:
+      matrix:
+        python-version: [ "3.15t", "3.15" ]
+        cffi: [ no, yes ]
+    env:
+      CFLAGS: "-Wconversion"
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - uses: ./.github/actions/install
+      with:
+        python-version: ${{ matrix.python-version }}
+        cffi: ${{ matrix.cffi }}
+      env:
+        PIP_EXTRA_INDEX_URL: ${{ matrix.cffi == 'yes' && 'https://pypi.riseproject.dev/simple' || '' }}
+        PIP_PREFER_BINARY: ${{ matrix.cffi == 'yes' && 'true' || '' }}
+
+    - name: Test
+      shell: bash
+      run: |
+        python -m Crypto.SelfTest
+
   ruff:
     if: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository }}
     runs-on: ubuntu-24.04
@@ -272,6 +300,26 @@ jobs:
         # Valgrind: without it, the constant-time tests (*_ct) are skipped
         sudo apt-get install libubsan1 valgrind
     - name: Test Linux ARM64
+      env:
+        PYTHON: python3
+      run: |
+        cd src/test
+        mkdir build
+        cmake -B build
+        make -C build all test
+
+  test_c_linux_riscv:
+    needs: [ ruff, mypy ]
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository) }}
+    runs-on: ubuntu-24.04-riscv
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v7
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libubsan1
+    - name: Test Linux RISC-V
       env:
         PYTHON: python3
       run: |
