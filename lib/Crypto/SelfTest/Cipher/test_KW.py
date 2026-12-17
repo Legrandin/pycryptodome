@@ -94,16 +94,16 @@ class TestKW_Wycheproof:
             # NIST SP 800-38F, which does not define their wrapping
             if vector.valid and "ShortKey" not in vector.flags:
                 raise
-            return
 
         cipher = AES.new(vector.key, AES.MODE_KW)
         try:
             pt = cipher.unseal(vector.ct)
         except ValueError:
-            if vector.valid:
+            if vector.valid and "ShortKey" not in vector.flags:
                 raise
             return
 
+        assert vector.valid
         assert pt == vector.msg
 
 
@@ -153,7 +153,6 @@ class TestKWP_Wycheproof:
         except ValueError:
             if vector.valid and not vector.warning:
                 raise
-            return
 
         cipher = AES.new(vector.key, AES.MODE_KWP)
         try:
@@ -163,4 +162,5 @@ class TestKWP_Wycheproof:
                 raise
             return
 
+        assert vector.valid
         assert pt == vector.msg
