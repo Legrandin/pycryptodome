@@ -558,6 +558,13 @@ class TestAPI:
             cipher.decrypt_and_verify(ct, bad_tag, output=output)
         assert bytes(output) == bytes(len(ct))
 
+        # Also when the tag is not even a byte string
+        output = wrap(bytearray(b"\xaa" * len(ct)))
+        cipher = AEGIS.new(self.key(variant), variant, nonce=self.nonce(variant))
+        with pytest.raises(TypeError):
+            cipher.decrypt_and_verify(ct, tag.hex(), output=output)
+        assert bytes(output) == bytes(len(ct))
+
     def test_empty(self, variant):
         cipher = AEGIS.new(self.key(variant), variant, nonce=self.nonce(variant))
         cipher.update(b"")
@@ -628,6 +635,22 @@ class TestFSM:
         for method, arg in ((cipher.update, b"a"), (cipher.encrypt, b"a"), (cipher.decrypt, b"a")):
             with pytest.raises(TypeError):
                 method(arg)
+
+    @pytest.mark.parametrize("method", ["encrypt", "decrypt"])
+    def test_failed_call(self, variant, method):
+        # A call rejected because of its output does not change what can be called next
+        msg = b"message"
+        ct, tag = self.new(variant).encrypt_and_digest(msg)
+
+        cipher = self.new(variant)
+        for output in (bytearray(len(msg) - 1), b"\x00" * len(msg)):
+            with pytest.raises((ValueError, TypeError)):
+                getattr(cipher, method)(msg, output=output)
+        cipher.update(b"")
+        if method == "encrypt":
+            assert cipher.encrypt_and_digest(msg) == (ct, tag)
+        else:
+            assert cipher.decrypt_and_verify(ct, tag) == msg
 
     def test_after_verify(self, variant):
         tag = self.new(variant).digest()
