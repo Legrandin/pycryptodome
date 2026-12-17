@@ -61,7 +61,7 @@ from Crypto.PublicKey import (
 from Crypto.Random import get_random_bytes
 from Crypto.Util._bytes import tobytes
 from Crypto.Util._typing import RNG
-from Crypto.Util.asn1 import DerBitString, DerObjectId, DerOctetString, DerSequence
+from Crypto.Util.asn1 import ContextTag, DerBitString, DerObjectId, DerOctetString, DerSequence
 
 from ._point import CurveID as _CurveID
 from ._point import EccPoint, EccXPoint, _curves
@@ -991,18 +991,16 @@ def _import_rfc5915_der(
 
     scalar_bytes = ec_private_key.decode_item(1, DerOctetString)
 
+    item_types = ec_private_key.item_types()
     next_element = 2
 
-    # Try to decode 'parameters'
-    if next_element < len(ec_private_key):
-        try:
-            parameters = ec_private_key.decode_item(next_element, DerObjectId, explicit=0)
-            if curve_oid is not None and parameters != curve_oid:
-                raise ValueError("Curve mismatch")
-            curve_oid = parameters
-            next_element += 1
-        except ValueError:
-            pass
+    # 'parameters' [0], when the tag says that it is there
+    if next_element < len(ec_private_key) and item_types[next_element] == ContextTag(0):
+        parameters = ec_private_key.decode_item(next_element, DerObjectId, explicit=0)
+        if curve_oid is not None and parameters != curve_oid:
+            raise ValueError("Curve mismatch")
+        curve_oid = parameters
+        next_element += 1
 
     if curve_oid is None:
         raise ValueError("No curve found")
@@ -1017,17 +1015,14 @@ def _import_rfc5915_der(
     if len(scalar_bytes) != modulus_bytes:
         raise ValueError("Private key is too small")
 
-    # Try to decode 'publicKey'
+    # 'publicKey' [1], when the tag says that it is there
     point_x = point_y = None
-    if next_element < len(ec_private_key):
-        try:
-            public_key_enc = ec_private_key.decode_item(next_element, DerBitString, explicit=1)
-            public_key = _import_public_der(public_key_enc, curve_oid=curve_oid)
-            point_x = public_key.pointQ.x
-            point_y = public_key.pointQ.y
-            next_element += 1
-        except ValueError:
-            pass
+    if next_element < len(ec_private_key) and item_types[next_element] == ContextTag(1):
+        public_key_enc = ec_private_key.decode_item(next_element, DerBitString, explicit=1)
+        public_key = _import_public_der(public_key_enc, curve_oid=curve_oid)
+        point_x = public_key.pointQ.x
+        point_y = public_key.pointQ.y
+        next_element += 1
 
     d = Integer.from_bytes(scalar_bytes)
     return construct(curve=curve_name, d=d, point_x=point_x, point_y=point_y)
