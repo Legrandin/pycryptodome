@@ -52,7 +52,7 @@ class KWMode:
     This mode is only available for ciphers that operate on 128 bits blocks
     (e.g., AES).
 
-    .. _`NIST SP800-38F`: http://csrc.nist.gov/publications/nistpubs/800-38F/SP-800-38F.pdf
+    .. _`NIST SP800-38F`: https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-38F.pdf
     """
 
     def __init__(self, factory: ModuleType, key: Union[bytes, bytearray]):
