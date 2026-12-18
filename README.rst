@@ -53,7 +53,7 @@ Why PyCryptodome
 * **Self-contained.** No runtime dependencies and no system libraries:
   all the C code ships with the package, so there is nothing else to install,
   patch, or keep in sync. Building from source only needs a C compiler.
-  Binary wheels are available for Linux, macOS and Windows, on x86 and ARM,
+  Binary wheels are available for Linux, macOS and Windows, on x86, ARM and RISC-V,
   for CPython and PyPy.
 * **Broad.** Mainstream and specialized algorithms behind one consistent API,
   including many that are hard to find elsewhere in Python: SIV and OCB modes,
@@ -72,7 +72,7 @@ Why PyCryptodome
   the same wheel runs everywhere, at full speed on recent hardware.
   On 64-bit ARM, NEON is always used.
 * **Well tested.** Checked against the NIST and Wycheproof test vectors,
-  on Linux, macOS and Windows, x86 and ARM, CPython and PyPy.
+  on Linux, macOS and Windows, x86, ARM and RISC-V, CPython and PyPy.
 * **Permissive license.** BSD 2-Clause, and public domain for the oldest code.
 
 For the full list of algorithms and formats, see the `features page`_.
