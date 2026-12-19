@@ -106,6 +106,28 @@ class TestHPKE:
             HPKE.new(receiver_key=self.key1, aead_id=HPKE.AEAD.AES128_GCM)
         assert "'enc' required" in str(cm.value)
 
+    @pytest.mark.parametrize("curve", ["p256", "p384", "p521"])
+    def test_neg_enc_not_uncompressed(self, curve):
+        # RFC 9180, Section 7.1.1: DeserializePublicKey takes the uncompressed point only
+        receiver = ECC.generate(curve=curve)
+        eph = ECC.generate(curve=curve).public_key()
+
+        assert len(eph.export_key(format="raw")) == self.curves[curve]
+        for bad_enc in (
+            eph.export_key(format="raw", compress=True),
+            eph.export_key(format="DER"),
+            eph.export_key(format="PEM").encode(),
+            eph.export_key(format="OpenSSH").encode(),
+        ):
+            with pytest.raises(DeserializeError):
+                HPKE.new(receiver_key=receiver, aead_id=HPKE.AEAD.AES128_GCM, enc=bad_enc)
+
+        # The uncompressed point is still accepted
+        sender = HPKE.new(receiver_key=receiver.public_key(), aead_id=HPKE.AEAD.AES128_GCM)
+        ct = sender.seal(b"ABC")
+        decryptor = HPKE.new(receiver_key=receiver, aead_id=HPKE.AEAD.AES128_GCM, enc=sender.enc)
+        assert decryptor.unseal(ct) == b"ABC"
+
     def test_neg_unseal_wrong_ct(self):
         decryptor = HPKE.new(
             receiver_key=self.key1,
