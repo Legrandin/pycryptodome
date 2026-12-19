@@ -233,6 +233,10 @@ class HPKE_Cipher:
             elif receiver_key.curve == "Curve448":
                 pkE = import_x448_public_key(enc)
             else:
+                # RFC 9180, Section 7.1.1: the point is the uncompressed one,
+                # whereas import_key() also takes compressed points, DER, PEM...
+                if len(enc) != 1 + 2 * receiver_key.pointQ.size_in_bytes() or enc[0] != 0x04:
+                    raise ValueError("The point is not in uncompressed form")
                 pkE = ECC.import_key(enc, curve_name=receiver_key.curve)
         except ValueError as ve:
             raise DeserializeError("'enc' is not a valid encapsulated HPKE key") from ve

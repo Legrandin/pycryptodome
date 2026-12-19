@@ -1,6 +1,15 @@
 Changelog
 =========
 
+Under development
++++++++++++++++++
+
+Resolved issues
+---------------
+* ``Crypto.Protocol.HPKE``: with the NIST curves, ``new()`` raises ``DeserializeError`` unless ``enc``
+  is the uncompressed point, as RFC 9180 (Section 7.1.1) requires. Compressed points,
+  DER, PEM and OpenSSH keys were accepted.
+
 4.8.0 (13 December 2026)
 +++++++++++++++++++++++++
 
