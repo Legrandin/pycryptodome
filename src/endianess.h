@@ -8,6 +8,14 @@
 
 #include "common.h"
 
+#if defined(__BYTE_ORDER__)
+ #if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+   #define PYCRYPTO_LITTLE_ENDIAN
+ #else
+   #define PYCRYPTO_BIG_ENDIAN
+ #endif
+#endif
+
 static inline void u32to8_little(uint8_t *p, const uint32_t *w)
 {
 #ifdef PYCRYPTO_LITTLE_ENDIAN

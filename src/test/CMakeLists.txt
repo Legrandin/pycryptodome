@@ -42,9 +42,6 @@ add_compile_definitions(STATIC=)
 # Include the reference implementations used by the tests (nat*.c)
 add_compile_definitions(NAT_TESTS)
 
-# TODO: add check for big endianess too
-add_compile_definitions(PYCRYPTO_LITTLE_ENDIAN)
-
 CHECK_INCLUDE_FILE("stdint.h"    CMAKE_HAVE_STDINT_H)
 if (CMAKE_HAVE_STDINT_H)
     add_compile_definitions(HAVE_STDINT_H)
