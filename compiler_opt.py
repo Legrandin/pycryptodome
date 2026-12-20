@@ -616,9 +616,6 @@ def set_compiler_options(extensions):
     if has_stdint_h():
         extra_macros.append(("HAVE_STDINT_H", None))
 
-    # Endianess
-    extra_macros.append(("PYCRYPTO_" + sys.byteorder.upper() + "_ENDIAN", None))
-
     # System
     system_bits = 8 * struct.calcsize("P")
     extra_macros.append(("SYS_BITS", str(system_bits)))
