@@ -280,6 +280,33 @@ jobs:
         cmake -B build
         make -C build all test
 
+  test_c_linux_riscv:
+    needs: [ ruff, mypy ]
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v7
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y gcc-riscv64-linux-gnu qemu-user
+    - name: Test Linux RISC-V
+      env:
+        PYTHON: python3
+      run: |
+        cd src/test
+        mkdir build
+        # AddressSanitizer is unsupported under QEMU user-mode emulation (CMakeLists.txt toggles ASan and UBSan together)
+        cmake -B build \
+          -DCMAKE_SYSTEM_NAME=Linux \
+          -DCMAKE_SYSTEM_PROCESSOR=riscv64 \
+          -DCMAKE_C_COMPILER=riscv64-linux-gnu-gcc \
+          -DCMAKE_CROSSCOMPILING_EMULATOR="qemu-riscv64;-L;/usr/riscv64-linux-gnu" \
+          -DHAVE_SANITIZERS=OFF \
+          -DHAVE_SANITIZERS_WITH_LIBATOMIC=OFF
+        make -C build all test
+
   test_c_windows:
     needs: [ ruff, mypy ]
     if: ${{ !cancelled() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository) }}
