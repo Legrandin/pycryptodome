@@ -72,7 +72,7 @@ Why PyCryptodome
   the same wheel runs everywhere, at full speed on recent hardware.
   On 64-bit ARM, NEON is always used.
 * **Well tested.** Checked against the NIST and Wycheproof test vectors,
-  on Linux, macOS and Windows, x86, ARM and RISC-V, CPython and PyPy.
+  on Linux, macOS and Windows, x86 and ARM, CPython and PyPy.
 * **Permissive license.** BSD 2-Clause, and public domain for the oldest code.
 
 For the full list of algorithms and formats, see the `features page`_.
