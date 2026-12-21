@@ -66,6 +66,8 @@ class KWPMode:
         else:
             res = W(self._cipher, AIV + padded)
 
+        self._done = True
+
         return res
 
     def unseal(self, ciphertext: Union[bytes, bytearray]) -> bytes:
@@ -109,6 +111,8 @@ class KWPMode:
 
         if not compare_digest(S[len(S) - padlen :], b"\x00" * padlen):
             raise ValueError("Incorrect decryption")
+
+        self._done = True
 
         return S[8 : len(S) - padlen]
 
