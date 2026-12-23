@@ -487,7 +487,7 @@ OpenPGP cipher object
 XTS mode
 --------
 *XEX-based Tweaked-codebook mode with ciphertext Stealing*,
-defined in `IEEE 1619 <https://standards.ieee.org/ieee/1619/7168/>`_
+defined in `IEEE 1619 <https://doi.org/10.1109/IEEESTD.2019.8637988>`_
 and `NIST SP 800-38E <https://csrc.nist.gov/pubs/sp/800/38/e/final>`_.
 It is meant for encrypting storage, such as a disk,
 where each *data unit* (such as a sector) is stored in place, and the ciphertext cannot
