@@ -46,9 +46,9 @@ that has a correct padding but that encrypts the wrong key.
     when it is returned, and that is the oracle exploited by
     Bleichenbacher's attack.
 
-.. __: https://datatracker.ietf.org/doc/draft-irtf-cfrg-rsa-guidance/
 .. __: https://tools.ietf.org/html/rfc8017
-.. __: http://www.rsa.com/rsalabs/node.asp?id=2125.
+.. __: https://datatracker.ietf.org/doc/html/rfc2313
+.. __: https://datatracker.ietf.org/doc/draft-irtf-cfrg-rsa-guidance/
 
 .. automodule:: Crypto.Cipher.PKCS1_v1_5
     :members:
