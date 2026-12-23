@@ -64,7 +64,7 @@ class XtsMode:
 
     See `IEEE 1619`_ and `NIST SP 800-38E`_.
 
-    .. _`IEEE 1619`: https://standards.ieee.org/ieee/1619/7168/
+    .. _`IEEE 1619`: https://doi.org/10.1109/IEEESTD.2019.8637988
     .. _`NIST SP 800-38E`: https://csrc.nist.gov/pubs/sp/800/38/e/final
     """
 
