@@ -28,6 +28,7 @@ from io import BytesIO
 import pytest
 
 from Crypto.PublicKey import DSA
+from Crypto.Util import asn1
 from Crypto.Util._bytes import tobytes
 
 
@@ -209,6 +210,21 @@ ggadmEIJhrMUIVAldWBl
         assert self.der_pkcs8 == encoded
         encoded = key.export_key("DER", pkcs8=True)
         assert self.der_pkcs8 == encoded
+
+    def test_import_pkcs8_public_key(self):
+        """The publicKey of a OneAsymmetricKey must match the private key"""
+        _, algo, private_key = asn1.DerSequence().decode(self.der_pkcs8)
+
+        def one_asymmetric_key(y):
+            public_key = asn1.DerBitString(asn1.DerInteger(y).encode(), implicit=1)
+            return asn1.DerSequence([1, algo, private_key, public_key.encode()]).encode()
+
+        key_obj = DSA.import_key(one_asymmetric_key(self.y))
+        assert self.y == key_obj.y
+        assert self.x == key_obj.x
+
+        with pytest.raises(ValueError):
+            DSA.import_key(one_asymmetric_key(pow(self.g, 2, self.p)))
 
     # 6.
     pem_pkcs8 = """\

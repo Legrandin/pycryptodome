@@ -914,7 +914,16 @@ def _import_pkcs8(
         raise ValueError("No PKCS#8 encoded RSA key")
     # The private key inside PKCS#8 is an RSAPrivateKey (RFC 8017),
     # and never another (possibly encrypted) container
-    return _import_pkcs1_private(k[1], consistency_check=consistency_check)
+    key = _import_pkcs1_private(k[1], consistency_check=consistency_check)
+
+    # The optional publicKey of a OneAsymmetricKey (RFC 5958) is an RSAPublicKey,
+    # and it must match the private key
+    if k.public_key is not None:
+        public_key = _import_pkcs1_public(k.public_key)
+        if (public_key.n, public_key.e) != (key.n, key.e):
+            raise ValueError("Private and public RSA keys do not match")
+
+    return key
 
 
 def _import_keyDER(
