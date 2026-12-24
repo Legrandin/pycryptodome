@@ -637,7 +637,16 @@ def _import_pkcs8(encoded, passphrase, params, max_iteration_count=None, threads
     x = DerInteger().decode(k[1]).value
     p, q, g = DerSequence().decode(k[2], nr_elements=3, only_ints_expected=True)
     tup = (pow(g, x, p), g, p, q, x)
-    return construct(tup)
+    key = construct(tup)
+
+    # The optional publicKey of a OneAsymmetricKey (RFC 5958) is a DSAPublicKey,
+    # and it must match the private key
+    if k.public_key is not None:
+        y = DerInteger().decode(k.public_key).value
+        if y != key.y:
+            raise ValueError("Private and public DSA keys do not match")
+
+    return key
 
 
 def _import_key_der(key_data, passphrase, params, max_iteration_count=None, threads=1, max_memory=None):

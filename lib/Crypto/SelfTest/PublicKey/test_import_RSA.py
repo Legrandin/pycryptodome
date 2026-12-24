@@ -412,6 +412,23 @@ Lr7UkvEtFrRhDDKMtuIIq19FrL4pUIMymPMSLBn3hJLe30Dw48GQM4UCAwEAAQ==
         with pytest.raises(ValueError):
             RSA.import_key(pkcs8)
 
+    def test_import_pkcs8_public_key(self):
+        """The publicKey of a OneAsymmetricKey must match the private key"""
+        algo = asn1.DerSequence([asn1.DerObjectId(RSA.oid), asn1.DerNull()]).encode()
+        private_key = asn1.DerOctetString(self.rsaKeyDER).encode()
+
+        def one_asymmetric_key(n, e):
+            public_key = asn1.DerBitString(asn1.DerSequence([n, e]).encode(), implicit=1)
+            return asn1.DerSequence([1, algo, private_key, public_key.encode()]).encode()
+
+        key = RSA.import_key(one_asymmetric_key(self.n, self.e))
+        assert key.n == self.n
+        assert key.e == self.e
+
+        for n, e in ((self.n, 3), (self.n - 2, self.e)):
+            with pytest.raises(ValueError):
+                RSA.import_key(one_asymmetric_key(n, e))
+
     def test_import_key_windows_cr_lf(self):
         pem_cr_lf = "\r\n".join(self.rsaKeyPEM.splitlines())
         key = RSA.importKey(pem_cr_lf)
