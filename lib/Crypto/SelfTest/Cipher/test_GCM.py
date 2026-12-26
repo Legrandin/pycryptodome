@@ -305,6 +305,13 @@ class TestGcm:
             cipher.decrypt_and_verify(ct, bad_tag, output=output)
         assert bytes(output) == bytes(len(ct))
 
+        # Also when the tag is not even a byte string
+        output = wrap(bytearray(b"\xaa" * len(ct)))
+        cipher = AES.new(self.key_128, AES.MODE_GCM, nonce=self.nonce_96)
+        with pytest.raises(TypeError):
+            cipher.decrypt_and_verify(ct, tag.hex(), output=output)
+        assert bytes(output) == bytes(len(ct))
+
     def test_output_param_memoryview(self):
         pt = b"5" * 128
         cipher = AES.new(self.key_128, AES.MODE_GCM, nonce=self.nonce_96)

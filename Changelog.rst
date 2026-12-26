@@ -16,6 +16,14 @@ New features
   and ``False`` to ``NONE``.
   Thanks to NathanReb for the idea.
 
+Resolved issues
+---------------
+* GH#1006: ``decrypt_and_verify()`` of AEGIS, GCM, EAX and CCM fills ``output`` with zeroes
+  for any verification error, also a ``TypeError`` for a tag that is not a byte string
+  (before, the unauthenticated plaintext was left there). Thanks to zul5050.
+* GH#1006: In AEGIS, an ``encrypt()`` or ``decrypt()`` rejected because of its ``output``
+  parameter no longer changes which methods can be called next.
+
 4.8.0 (13 December 2026)
 +++++++++++++++++++++++++
 
