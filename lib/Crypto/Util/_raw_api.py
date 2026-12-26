@@ -67,6 +67,13 @@ _buffer_type = (bytearray, memoryview)
 # the buffers that PyPy cannot lock (see c_uint8_ptr and c_uint8_ptr_out).
 _is_pypy = "__pypy__" in sys.builtin_module_names
 
+# The libraries loaded with the precompiled ffi of cffi. Unlike _inline_ffi of cffi
+# (which keeps them all, like any FFI object of the cffi package) and ctypes
+# (which never closes a library), the precompiled ffi closes a library as soon as
+# its lib object is freed, even if its functions are still used.
+# Every SmartPointer keeps this list alive (see there).
+_libraries: list = []
+
 # The buffer types that this PyPy keeps locked (found when cffi is loaded)
 _pypy_locked_types: tuple = ()
 
@@ -191,11 +198,6 @@ try:
     # imported from several threads
     _declared: set = set()
     _declared_lock = threading.Lock()
-
-    # The libraries loaded with ffi. Unlike _inline_ffi (which keeps them all,
-    # like any FFI object of the cffi package), the precompiled ffi closes a library
-    # as soon as its lib object is freed, even if its functions are still used.
-    _libraries: list = []
 
     def load_lib(name: str, cdecl: str) -> Any:
         """Load a shared library and return a handle to it.
@@ -528,6 +530,15 @@ class c_uint8_ptr_out:
 
 class SmartPointer:
     """Class to hold a non-managed piece of memory"""
+
+    # Keep all the libraries loaded while any native object is alive. At shutdown,
+    # CPython clears the module globals (and so _libraries) before it frees the
+    # objects that are still alive, whose destructors would then jump into an
+    # unloaded library (GH#1018). Each instance references its class, and so this list.
+    # All the libraries are needed, not only the one of the destructor: a native
+    # object can own another one from a different library (a cipher mode owns
+    # the state of its block cipher, and calls its destructor).
+    _keep_loaded = _libraries
 
     def __init__(self, raw_pointer: Any, destructor: Any) -> None:
         self._raw_pointer = raw_pointer

@@ -27,6 +27,9 @@ Resolved issues
   whose ``parameters`` name a different curve than the PKCS#8 algorithm, whose ``publicKey``
   is not a valid point of the curve, or which has unexpected elements.
   Before, such fields were silently ignored. Thanks to zul5050.
+* GH#1018: Fixed a segmentation fault at interpreter exit with the cffi backend (since 4.7.0),
+  when a cipher, a hash or a key was still alive late in the shutdown: the native libraries
+  could be unloaded before the destructors of those objects ran. Thanks to Szilárd Pfeiffer.
 
 4.8.0 (13 December 2026)
 +++++++++++++++++++++++++
