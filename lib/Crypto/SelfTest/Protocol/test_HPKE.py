@@ -128,6 +128,22 @@ class TestHPKE:
         decryptor = HPKE.new(receiver_key=receiver, aead_id=HPKE.AEAD.AES128_GCM, enc=sender.enc)
         assert decryptor.unseal(ct) == b"ABC"
 
+    @pytest.mark.parametrize("curve", ["curve25519", "curve448", "p256", "p521"])
+    @pytest.mark.parametrize("wrap", [bytearray, memoryview])
+    def test_enc_buffer_types(self, curve, wrap):
+        # enc can be any bytes-like object; the context keeps it as bytes
+        receiver = ECC.generate(curve=curve)
+        sender = HPKE.new(receiver_key=receiver.public_key(), aead_id=HPKE.AEAD.AES128_GCM)
+        ct = sender.seal(b"ABC")
+        decryptor = HPKE.new(receiver_key=receiver, aead_id=HPKE.AEAD.AES128_GCM, enc=wrap(sender.enc))
+        assert decryptor.unseal(ct) == b"ABC"
+        assert type(decryptor.enc) is bytes and decryptor.enc == sender.enc
+
+    def test_neg_enc_not_buffer(self):
+        sender = HPKE.new(receiver_key=self.key1.public_key(), aead_id=HPKE.AEAD.AES128_GCM)
+        with pytest.raises(TypeError, match="'enc' must be"):
+            HPKE.new(receiver_key=self.key1, aead_id=HPKE.AEAD.AES128_GCM, enc=sender.enc.hex())
+
     def test_neg_unseal_wrong_ct(self):
         decryptor = HPKE.new(
             receiver_key=self.key1,
@@ -541,6 +557,15 @@ def pq_key(request):
 
 class TestHPKE_PQ:
     """HPKE with ML-KEM and with the hybrid KEMs (draft-ietf-hpke-pq)"""
+
+    @pytest.mark.parametrize("wrap", [bytearray, memoryview])
+    def test_enc_buffer_types(self, pq_key, wrap):
+        _, key = pq_key
+        sender = HPKE.new(receiver_key=key.public_key(), aead_id=HPKE.AEAD.AES128_GCM)
+        ct = sender.seal(b"ABC")
+        decryptor = HPKE.new(receiver_key=key, aead_id=HPKE.AEAD.AES128_GCM, enc=wrap(sender.enc))
+        assert decryptor.unseal(ct) == b"ABC"
+        assert type(decryptor.enc) is bytes
 
     @pytest.mark.parametrize("aead_id", [a for a in HPKE.AEAD if a != HPKE.AEAD.EXPORT_ONLY])
     def test_round_trip(self, pq_key, aead_id):

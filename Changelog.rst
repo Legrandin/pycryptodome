@@ -41,9 +41,11 @@ Resolved issues
 * GH#1013: The byte order of the C code comes from the compiler (``__BYTE_ORDER__``,
   or MSVC's target), not from the Python interpreter that runs the build:
   cross-compiling for a CPU with a different byte order now works. Thanks to Sam James.
-* ``Crypto.Protocol.HPKE``: with the NIST curves, ``new()`` raises ``DeserializeError`` unless ``enc``
+* GH#1012: ``Crypto.Protocol.HPKE``: with the NIST curves, ``new()`` raises ``DeserializeError`` unless ``enc``
   is the uncompressed point, as RFC 9180 (Section 7.1.1) requires. Compressed points,
-  DER, PEM and OpenSSH keys were accepted.
+  DER, PEM and OpenSSH keys were accepted. Thanks to Zpoken Dev.
+* ``Crypto.Protocol.HPKE``: ``new()`` accepts ``enc`` as a ``memoryview`` (it raised ``TypeError``),
+  and raises a clear ``TypeError`` if ``enc`` is not a bytes-like object.
 
 4.8.0 (13 December 2026)
 +++++++++++++++++++++++++

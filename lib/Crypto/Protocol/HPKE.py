@@ -20,6 +20,8 @@ from Crypto.PublicKey import ECC, MLKEM, Hybrid
 from Crypto.PublicKey.ECC import EccKey
 from Crypto.PublicKey.Hybrid import HybridKey
 from Crypto.PublicKey.MLKEM import MLKEMKey
+from Crypto.Util._raw_api import is_buffer
+from Crypto.Util._typing import Buffer
 from Crypto.Util.strxor import strxor
 
 from .DH import import_x448_public_key, import_x25519_public_key, key_agreement
@@ -135,13 +137,18 @@ class HPKE_Cipher:
     def __init__(
         self,
         receiver_key: KemKey,
-        enc: Optional[bytes],
+        enc: Optional[Buffer],
         sender_key: Optional[EccKey],
         psk_pair: tuple[bytes, bytes],
         info: bytes,
         aead_id: AEAD,
         mode: MODE,
     ) -> None:
+        if enc is not None:
+            # As bytes: it is concatenated with other byte strings (the KEM context)
+            if not is_buffer(enc):
+                raise TypeError("'enc' must be bytes, bytearray or memoryview")
+            enc = bytes(enc)
         self.enc: bytes = b"" if enc is None else enc
         """The encapsulated session key."""
 
@@ -445,7 +452,7 @@ def new(
     *,
     receiver_key: KemKey,
     aead_id: AEAD,
-    enc: Optional[bytes] = None,
+    enc: Optional[Buffer] = None,
     sender_key: Optional[EccKey] = None,
     psk: Optional[tuple[bytes, bytes]] = None,
     info: Optional[bytes] = None,
@@ -495,7 +502,8 @@ def new(
 
       enc:
         The encapsulated key (the KEM ciphertext) that the sender delivered,
-        available to the sender as :attr:`HPKE_Cipher.enc`.
+        available to the sender as :attr:`HPKE_Cipher.enc`
+        (``bytes``, ``bytearray`` or ``memoryview``).
 
         The receiver must always specify this parameter.
 
