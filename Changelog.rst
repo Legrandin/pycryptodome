@@ -23,6 +23,10 @@ Resolved issues
   (before, the unauthenticated plaintext was left there). Thanks to zul5050.
 * GH#1006: In AEGIS, an ``encrypt()`` or ``decrypt()`` rejected because of its ``output``
   parameter no longer changes which methods can be called next.
+* GH#1007: ``ECC.import_key()`` rejects an RFC 5915 ``ECPrivateKey`` (also inside PKCS#8)
+  whose ``parameters`` name a different curve than the PKCS#8 algorithm, whose ``publicKey``
+  is not a valid point of the curve, or which has unexpected elements.
+  Before, such fields were silently ignored. Thanks to zul5050.
 
 4.8.0 (13 December 2026)
 +++++++++++++++++++++++++

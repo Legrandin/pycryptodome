@@ -1024,6 +1024,10 @@ def _import_rfc5915_der(
         point_y = public_key.pointQ.y
         next_element += 1
 
+    # Nothing else may follow (also no unknown element hiding the optional fields)
+    if next_element != len(ec_private_key):
+        raise ValueError("Unexpected element in ECPrivateKey")
+
     d = Integer.from_bytes(scalar_bytes)
     return construct(curve=curve_name, d=d, point_x=point_x, point_y=point_y)
 
