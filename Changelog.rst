@@ -24,6 +24,9 @@ New features
 
 Resolved issues
 ---------------
+* GH#1018: Fixed a segmentation fault at interpreter exit with the cffi backend (since 4.7.0),
+  when a cipher, a hash or a key was still alive late in the shutdown: the native libraries
+  could be unloaded before the destructors of those objects ran. Thanks to Szilárd Pfeiffer.
 * GH#1006: ``decrypt_and_verify()`` of AEGIS, GCM, EAX and CCM fills ``output`` with zeroes
   for any verification error, also a ``TypeError`` for a tag that is not a byte string
   (before, the unauthenticated plaintext was left there). Thanks to zul5050.

@@ -91,6 +91,25 @@ class TestPrecompiled:
         )
         assert _run(code).split() == ["True"]
 
+    def test_objects_alive_at_exit(self):
+        """Native objects still alive late in the shutdown (here, through a function
+        kept on sys) are freed after the module globals are cleared: the libraries
+        must still be loaded then (GH#1018). An AES cipher in ECB mode needs two
+        of them: the mode destroys the state of the block cipher too."""
+
+        code = (
+            "import sys\n"
+            "from Crypto.Util import _raw_api\n"
+            "from Crypto.Cipher import AES\n"
+            "from Crypto.Hash import SHA256\n"
+            "from Crypto.PublicKey import ECC\n"
+            "assert _raw_api.ffi is not _raw_api._inline_ffi\n"
+            "objects = [AES.new(bytes(16), AES.MODE_ECB), SHA256.new(), ECC.generate(curve='p256')]\n"
+            "sys.keep = lambda: objects\n"
+            "print('done')\n"
+        )
+        assert _run(code).split() == ["done"]
+
     @pytest.mark.parametrize("precompiled", [True, False])
     def test_optimize_2(self, precompiled):
         """With -OO, pycparser (before version 3.0) cannot parse declarations:
