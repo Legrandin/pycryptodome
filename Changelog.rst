@@ -18,6 +18,9 @@ New features
 * GH#808: New function ``Crypto.Protocol.KDF.HKDF_expand()``, for the expand step of HKDF only,
   when the secret is already a uniformly random key (for instance, in TLS 1.3 or MLS).
   Thanks to crass for the idea.
+* Type hints: ``HKDF()``, ``HKDF_expand()``, ``scrypt()`` and ``SP800_108_Counter()``
+  are typed as returning ``list[bytes]`` when ``num_keys`` is a literal from 2 to 16
+  (and still ``bytes`` when it is 1 or missing).
 
 Resolved issues
 ---------------
@@ -30,6 +33,8 @@ Resolved issues
   whose ``parameters`` name a different curve than the PKCS#8 algorithm, whose ``publicKey``
   is not a valid point of the curve, or which has unexpected elements.
   Before, such fields were silently ignored. Thanks to zul5050.
+* ``HKDF()``, ``scrypt()`` and ``SP800_108_Counter()`` raise ``ValueError`` when ``key_len``
+  or ``num_keys`` is smaller than 1 (instead of returning empty keys, or an empty list).
 
 4.8.0 (13 December 2026)
 +++++++++++++++++++++++++

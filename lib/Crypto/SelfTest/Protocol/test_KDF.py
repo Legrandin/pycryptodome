@@ -21,6 +21,7 @@
 
 import re
 from binascii import unhexlify
+from typing import TYPE_CHECKING, Union
 
 import pytest
 
@@ -42,6 +43,9 @@ from Crypto.Protocol.KDF import (
 )
 from Crypto.SelfTest.loader import load_test_vectors, load_test_vectors_wycheproof, wycheproof_id
 from Crypto.SelfTest.st_common import mark_slow, wycheproof_warnings
+
+if TYPE_CHECKING:
+    from typing_extensions import assert_type
 
 
 def t2b(t):
@@ -1219,3 +1223,73 @@ class TestSP800_108_Counter:
         result = SP800_108_Counter(kin, len(kout), prf, 1, label, context)
         assert len(result) == len(kout)
         assert result == kout
+
+
+def _prf_sha256(s, x):
+    return HMAC.new(s, x, SHA256).digest()
+
+
+# The functions that derive one or more keys, called with (key_len, num_keys)
+_MULTI_KEY_KDFS = {
+    "HKDF": lambda key_len, num_keys: HKDF(b"M" * 32, key_len, None, SHA256, num_keys),
+    "HKDF_expand": lambda key_len, num_keys: HKDF_expand(
+        b"P" * 32, key_len, hashmod=SHA256, num_keys=num_keys
+    ),
+    "scrypt": lambda key_len, num_keys: scrypt(b"pw", b"salt", key_len, 16, 1, 1, num_keys),
+    "SP800_108_Counter": lambda key_len, num_keys: SP800_108_Counter(
+        b"K" * 32, key_len, _prf_sha256, num_keys
+    ),
+}
+
+
+class TestNumKeys:
+    @pytest.mark.parametrize("kdf", _MULTI_KEY_KDFS.values(), ids=_MULTI_KEY_KDFS.keys())
+    @pytest.mark.parametrize("key_len, num_keys", [(16, 0), (16, -1), (0, 1), (0, 2), (-4, 3)])
+    def test_not_positive(self, kdf, key_len, num_keys):
+        # No empty keys, and no empty list of keys
+        with pytest.raises(ValueError, match="at least 1"):
+            kdf(key_len, num_keys)
+
+    @pytest.mark.parametrize("kdf", _MULTI_KEY_KDFS.values(), ids=_MULTI_KEY_KDFS.keys())
+    def test_return_types(self, kdf):
+        # Same types at runtime as in the typing test below
+        assert isinstance(kdf(16, 1), bytes)
+        for num_keys in (2, 3, 4, 16, 17):
+            keys = kdf(4, num_keys)
+            assert isinstance(keys, list) and len(keys) == num_keys
+            assert all(isinstance(k, bytes) and len(k) == 4 for k in keys)
+
+    def test_static_types(self) -> None:
+        # Checked by mypy only: a literal count of 1 (or none) gives bytes,
+        # a literal count from 2 to 16 a list, and any other integer either of them
+        if TYPE_CHECKING:
+            n = int("3")
+            m, p, k = b"M" * 32, b"P" * 32, b"K" * 32
+
+            assert_type(HKDF(m, 16, None, SHA256), bytes)
+            assert_type(HKDF(m, 16, None, SHA256, 1), bytes)
+            assert_type(HKDF(m, 16, None, SHA256, 2), list[bytes])
+            assert_type(HKDF(m, 16, None, SHA256, 3), list[bytes])
+            assert_type(HKDF(m, 16, None, SHA256, 4), list[bytes])
+            assert_type(HKDF(m, 16, None, SHA256, n), Union[bytes, list[bytes]])
+
+            assert_type(HKDF_expand(p, 16, hashmod=SHA256), bytes)
+            assert_type(HKDF_expand(p, 16, hashmod=SHA256, num_keys=1), bytes)
+            assert_type(HKDF_expand(p, 16, hashmod=SHA256, num_keys=2), list[bytes])
+            assert_type(HKDF_expand(p, 16, hashmod=SHA256, num_keys=3), list[bytes])
+            assert_type(HKDF_expand(p, 16, hashmod=SHA256, num_keys=4), list[bytes])
+            assert_type(HKDF_expand(p, 16, hashmod=SHA256, num_keys=n), Union[bytes, list[bytes]])
+
+            assert_type(scrypt(b"pw", b"salt", 16, 16, 1, 1), bytes)
+            assert_type(scrypt(b"pw", b"salt", 16, 16, 1, 1, 1), bytes)
+            assert_type(scrypt(b"pw", b"salt", 16, 16, 1, 1, 2), list[bytes])
+            assert_type(scrypt(b"pw", b"salt", 16, 16, 1, 1, 3), list[bytes])
+            assert_type(scrypt(b"pw", b"salt", 16, 16, 1, 1, 4, threads=2), list[bytes])
+            assert_type(scrypt(b"pw", b"salt", 16, 16, 1, 1, n), Union[bytes, list[bytes]])
+
+            assert_type(SP800_108_Counter(k, 16, _prf_sha256), bytes)
+            assert_type(SP800_108_Counter(k, 16, _prf_sha256, 1), bytes)
+            assert_type(SP800_108_Counter(k, 16, _prf_sha256, 2), list[bytes])
+            assert_type(SP800_108_Counter(k, 16, _prf_sha256, 3), list[bytes])
+            assert_type(SP800_108_Counter(k, 16, _prf_sha256, 4, b"label"), list[bytes])
+            assert_type(SP800_108_Counter(k, 16, _prf_sha256, n), Union[bytes, list[bytes]])
