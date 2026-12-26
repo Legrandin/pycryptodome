@@ -1,8 +1,8 @@
 Changelog
 =========
 
-Under development
-+++++++++++++++++
+4.8.1 (26 December 2026)
++++++++++++++++++++++++++
 
 New features
 ------------
