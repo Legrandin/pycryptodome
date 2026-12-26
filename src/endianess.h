@@ -8,11 +8,23 @@
 
 #include "common.h"
 
-#if defined(__BYTE_ORDER__)
- #if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+/*
+ * The byte order of the target, from the compiler (correct also when cross-compiling),
+ * unless it is already set (for instance, with -DPYCRYPTO_BIG_ENDIAN).
+ * Without either macro, the portable (slower) code is used, which works with any byte order.
+ */
+#if !defined(PYCRYPTO_LITTLE_ENDIAN) && !defined(PYCRYPTO_BIG_ENDIAN)
+ #if defined(__BYTE_ORDER__)
+  #if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
    #define PYCRYPTO_LITTLE_ENDIAN
- #else
+  #elif __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
    #define PYCRYPTO_BIG_ENDIAN
+  #else
+   #error "Unsupported byte order"
+  #endif
+ /* MSVC does not define __BYTE_ORDER__, but it only targets little-endian CPUs */
+ #elif defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86) || defined(_M_ARM64))
+  #define PYCRYPTO_LITTLE_ENDIAN
  #endif
 #endif
 

@@ -35,6 +35,9 @@ Resolved issues
   Before, such fields were silently ignored. Thanks to zul5050.
 * ``HKDF()``, ``scrypt()`` and ``SP800_108_Counter()`` raise ``ValueError`` when ``key_len``
   or ``num_keys`` is smaller than 1 (instead of returning empty keys, or an empty list).
+* GH#1013: The byte order of the C code comes from the compiler (``__BYTE_ORDER__``,
+  or MSVC's target), not from the Python interpreter that runs the build:
+  cross-compiling for a CPU with a different byte order now works. Thanks to Sam James.
 
 4.8.0 (13 December 2026)
 +++++++++++++++++++++++++
