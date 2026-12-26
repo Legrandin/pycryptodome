@@ -46,6 +46,8 @@ Resolved issues
   DER, PEM and OpenSSH keys were accepted. Thanks to Zpoken Dev.
 * ``Crypto.Protocol.HPKE``: ``new()`` accepts ``enc`` as a ``memoryview`` (it raised ``TypeError``),
   and raises a clear ``TypeError`` if ``enc`` is not a bytes-like object.
+* GH#1014: An ``AES.MODE_KWP`` cipher object can no longer be used more than once
+  (``seal()`` or ``unseal()``), as documented and as with ``AES.MODE_KW``. Thanks to zul5050.
 
 4.8.0 (13 December 2026)
 +++++++++++++++++++++++++
