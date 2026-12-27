@@ -818,6 +818,13 @@ def construct(**kwargs: Unpack[ConstructParams]) -> EccKey:
         new_key = EccKey(**params)
         curve.validate(new_key.pointQ)
 
+        # Validate that the private key matches the public one
+        # because EccKey will not do that automatically
+        if new_key.has_private() and "point" in params:
+            pub_key = curve.G * new_key._d
+            if pub_key.x != new_key.pointQ.x:
+                raise ValueError("Private and public ECC keys do not match")
+
     else:
         if None not in (point_x, point_y):
             params["point"] = EccPoint(point_x, point_y, curve_name)
