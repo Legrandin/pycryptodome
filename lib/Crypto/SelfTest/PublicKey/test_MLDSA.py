@@ -241,6 +241,16 @@ class TestMLDSAKey:
         assert repr(key.public_key()) == "MLDSAKey(param_set=ParamSet.ML_DSA_44, private=False)"
         assert key.seed.hex() not in repr(key)
 
+    def test_eq_different_k(self):
+        # K (the seed of the signature randomness) is not derived from the public
+        # key: two private keys with the same pk and a different K are not the
+        # same key
+        key = MLDSA.generate(param_set=ParamSet.ML_DSA_44)
+        sk = key.sk
+        other = MLDSA.construct(param_set=ParamSet.ML_DSA_44, sk=sk[:32] + bytes(32) + sk[64:])
+        assert other.pk == key.pk
+        assert key != other
+
     @pytest.mark.parametrize("param_set", PARAM_SETS)
     def test_sign_verify(self, param_set):
         key = MLDSA.generate(param_set=param_set)

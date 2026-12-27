@@ -304,10 +304,16 @@ class SLHDSAKey:
         if not isinstance(other, SLHDSAKey):
             return False
 
-        if other.has_private() != self.has_private():
+        if other.param_set != self.param_set or other._pk != self._pk:
             return False
 
-        return other.param_set == self.param_set and other._pk == self._pk
+        if self._sk is None or other._sk is None:
+            # Two public keys, or a public and a private one
+            return self._sk is None and other._sk is None
+
+        # A public key can have more than one private key:
+        # SK.prf (the key of the message randomizer) is not derived from it
+        return hmac.compare_digest(self._sk, other._sk)
 
     def __repr__(self) -> str:
         return "SLHDSAKey(param_set=%s, private=%s)" % (self.param_set, self.has_private())

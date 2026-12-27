@@ -200,6 +200,15 @@ class TestMLKEMKey:
         assert repr(key) == "MLKEMKey(param_set=ParamSet.ML_KEM_512, private=True)"
         assert repr(key.public_key()) == "MLKEMKey(param_set=ParamSet.ML_KEM_512, private=False)"
 
+    def test_eq_different_z(self):
+        # z (the implicit rejection secret) is not derived from ek: two private
+        # keys with the same ek and a different z are not the same key
+        key = MLKEM.generate(param_set=ParamSet.ML_KEM_512)
+        expanded_dk = key.expanded_dk
+        other = MLKEM.construct(param_set=ParamSet.ML_KEM_512, expanded_dk=expanded_dk[:-32] + bytes(32))
+        assert other.ek == key.ek
+        assert key != other
+
     @pytest.mark.parametrize("param_set", PARAM_SETS)
     def test_encaps_decaps(self, param_set):
         _, _, ct_len = SIZES[param_set]

@@ -239,10 +239,16 @@ class MLKEMKey:
         if not isinstance(other, MLKEMKey):
             return False
 
-        if other.has_private() != self.has_private():
+        if other.param_set != self.param_set or other._ek != self._ek:
             return False
 
-        return other.param_set == self.param_set and other._ek == self._ek
+        if self._expanded_dk is None or other._expanded_dk is None:
+            # Two public keys, or a public and a private one
+            return self._expanded_dk is None and other._expanded_dk is None
+
+        # An encapsulation key can have more than one decapsulation key:
+        # z (the implicit rejection secret) is not derived from ek
+        return hmac.compare_digest(self._expanded_dk, other._expanded_dk)
 
     def __repr__(self) -> str:
         return "MLKEMKey(param_set=%s, private=%s)" % (self.param_set, self.has_private())

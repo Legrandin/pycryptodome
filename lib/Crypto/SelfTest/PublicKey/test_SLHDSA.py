@@ -548,6 +548,17 @@ class TestSLHDSAKey:
         assert repr(key.public_key()) == "SLHDSAKey(param_set=ParamSet.SLH_DSA_SHA2_128f, private=False)"
         assert key.sk.hex() not in repr(key)
 
+    def test_eq_different_sk_prf(self):
+        # SK.prf (the key of the message randomizer) is not derived from the
+        # public key: two private keys with the same pk and a different SK.prf
+        # are not the same key
+        param_set = ParamSet.SLH_DSA_SHA2_128f
+        key = SLHDSA.generate(param_set=param_set)
+        sk = key.sk
+        other = SLHDSA.construct(param_set=param_set, sk=sk[:16] + bytes(16) + sk[32:])
+        assert other.pk == key.pk
+        assert key != other
+
     @pytest.mark.parametrize("param_set", all_param_sets())
     def test_sign_verify(self, param_set):
         key = SLHDSA.generate(param_set=param_set)
