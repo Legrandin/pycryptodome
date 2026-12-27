@@ -272,3 +272,8 @@ class TestEccModule_Curve25519:
             ECC.construct(curve="Curve25519", point_x=p * 2)
         with pytest.raises(ValueError):
             ECC.construct(curve="Curve25519", point_x=p * 2 + 1)
+
+        # The public point must match the private seed
+        seed = unhexlify("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a")
+        with pytest.raises(ValueError, match="do not match"):
+            ECC.construct(curve="Curve25519", seed=seed, **coordG)
