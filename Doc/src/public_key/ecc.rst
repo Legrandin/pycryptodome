@@ -16,7 +16,7 @@ With this module you can generate new ECC keys::
 
     >>> from Crypto.PublicKey import ECC
     >>>
-    >>> mykey = ECC.generate(curve='p256')
+    >>> mykey = ECC.generate(curve='p384')
 
 export an ECC private key and protect it with a password, so that it is
 resistant to brute force attacks::
@@ -59,6 +59,12 @@ You can also export the public key, which is not sensitive::
    "secp256k1", "``'secp256k1'``", "``'k256'``, ``'K-256'``, ``'bitcoin'``"
 
 For more information about each NIST curve see `FIPS 186-4`_, Section D.1.2.
+
+In December 2026, NIST deprecated the curves smaller than 384 bits (including P-256 and Ed25519),
+and it disallows them for new signatures and key agreements after 2027.
+P-384, P-521 and Ed448 remain acceptable until the end of 2028.
+No curve is secure against a large quantum computer.
+See :ref:`nist_transition`.
 
 Curves Ed25519 and Ed448 are defined in RFC8032_.
 

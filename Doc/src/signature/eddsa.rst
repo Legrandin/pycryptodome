@@ -18,6 +18,11 @@ on the Ed448 curve (with a 224-bit security level).
 For *HashEdDSA*, the hash function must be SHA-512 in case of Ed25519,
 and SHAKE256 for Ed448.
 
+.. note::
+    In December 2026, NIST deprecated Ed25519, and it disallows new Ed25519 signatures after 2027
+    (verifying existing ones remains allowed). Ed448 remains acceptable until the end of 2028.
+    See :ref:`nist_transition`.
+
 A sender can use a *private* key (loaded from a file) to sign a message::
 
         from Crypto.PublicKey import ECC

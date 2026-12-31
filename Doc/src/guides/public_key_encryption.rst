@@ -15,29 +15,39 @@ that combines a public key algorithm, to agree on a fresh secret key,
 with authenticated symmetric encryption (like AES-GCM), to encrypt messages
 of any size.
 
+The recommended key is a :doc:`hybrid key <../public_key/hybrid>` that combines
+ML-KEM-768 (post-quantum, FIPS 203) with X25519 (the same as X-Wing):
+the data stays confidential even if one day a quantum computer breaks X25519,
+or if ML-KEM turns out to be weaker than expected.
+Data encrypted today with a traditional ECC or RSA key could be recorded now
+and decrypted later by a quantum computer.
+
 First, the recipient generates a key pair, keeps the private key,
-and publishes the public key:
+and publishes the public key.
+There is no final standard file format for hybrid KEM keys yet
+(the X-Wing draft defines a provisional one, which this library does not support): the public key
+is a string of 1216 bytes (:attr:`~Crypto.PublicKey.Hybrid.HybridKey.pk`),
+and the private key a 32-byte seed (:attr:`~Crypto.PublicKey.Hybrid.HybridKey.sk`),
+to protect like any :ref:`secret key <guide_keys>`:
 
 .. code-block:: python
 
-    from Crypto.PublicKey import ECC
+    from Crypto.PublicKey import Hybrid
 
-    private_key = ECC.generate(curve="curve25519")
-    with open("public.pem", "wt") as f:
-        f.write(private_key.public_key().export_key(format="PEM"))
-
-See :doc:`keys` for how to save the private key too.
+    private_key = Hybrid.generate(param_set=Hybrid.MLKEM768_X25519)
+    with open("public.bin", "wb") as f:
+        f.write(private_key.public_key().pk)
 
 The sender encrypts a message with the recipient's public key.
 It must deliver two items to the recipient:
-the *encapsulated key* ``enc`` (32 bytes for Curve25519) and the ciphertext:
+the *encapsulated key* ``enc`` (1120 bytes) and the ciphertext:
 
 .. code-block:: python
 
     from Crypto.Protocol import HPKE
 
-    with open("public.pem", "rt") as f:
-        recipient_key = ECC.import_key(f.read())
+    with open("public.bin", "rb") as f:
+        recipient_key = Hybrid.construct(param_set=Hybrid.MLKEM768_X25519, pk=f.read())
 
     encryptor = HPKE.new(receiver_key=recipient_key,
                          aead_id=HPKE.AEAD.AES256_GCM)
@@ -48,7 +58,7 @@ The recipient decrypts with its private key:
 
 .. code-block:: python
 
-    enc, ciphertext = data[:32], data[32:]
+    enc, ciphertext = data[:1120], data[1120:]
     decryptor = HPKE.new(receiver_key=private_key,
                          aead_id=HPKE.AEAD.AES256_GCM,
                          enc=enc)
@@ -66,32 +76,38 @@ Things to know
   the same ``enc``, and the recipient must ``unseal()`` them in the same order.
 * The recipient does not learn *who* encrypted the message: anybody can use a public key.
   If the recipient must also know that the message comes from a specific sender,
-  the sender must also sign it (see :doc:`signatures`), or use the
-  authenticated modes of :ref:`HPKE <hpke>`.
+  the sender must also sign it (see :doc:`signatures`).
+  The authenticated modes of :ref:`HPKE <hpke>` are not available with hybrid keys.
+* HPKE with post-quantum keys is defined in `draft-ietf-hpke-pq`_, which is not final yet.
+  The hybrid KEM ``MLKEM768_X25519`` itself is stable.
 
-Post-quantum encryption
-~~~~~~~~~~~~~~~~~~~~~~~
+.. _draft-ietf-hpke-pq: https://datatracker.ietf.org/doc/draft-ietf-hpke-pq/
 
-Data encrypted today with ECC keys could be decrypted in the future by a quantum computer.
-If that is a concern, the recipient can use a hybrid key, which combines ML-KEM
-(post-quantum) and X25519, with the same HPKE API:
+Alternative: X25519 only
+------------------------
+
+If the size of the keys and of ``enc`` matters more than protection
+against quantum computers, use a traditional ECC key on Curve25519 (X25519),
+with the same HPKE API. The public key fits in a PEM file and ``enc`` is only 32 bytes:
 
 .. code-block:: python
 
-    from Crypto.PublicKey import Hybrid
+    from Crypto.PublicKey import ECC
 
-    private_key = Hybrid.generate(param_set=Hybrid.MLKEM768_X25519)
+    x25519_key = ECC.generate(curve="curve25519")
 
-    encryptor = HPKE.new(receiver_key=private_key.public_key(),
+    encryptor = HPKE.new(receiver_key=x25519_key.public_key(),
                          aead_id=HPKE.AEAD.AES256_GCM)
     ciphertext = encryptor.seal(b"Attack at dawn")
 
-    decryptor = HPKE.new(receiver_key=private_key,
+    decryptor = HPKE.new(receiver_key=x25519_key,
                          aead_id=HPKE.AEAD.AES256_GCM,
-                         enc=encryptor.enc)          # enc is 1120 bytes long
+                         enc=encryptor.enc)          # enc is 32 bytes long
     assert decryptor.unseal(ciphertext) == b"Attack at dawn"
 
-See :doc:`../public_key/hybrid` and :doc:`../public_key/mlkem`.
+X25519 is not a NIST-approved algorithm: if you need one, use a P-384 key
+(``ECC.generate(curve="p384")``, with a 97-byte ``enc``),
+which NIST considers acceptable until the end of 2028 (see :ref:`nist_transition`).
 
 Alternative: RSA
 ----------------
@@ -128,3 +144,5 @@ and the data with the AES key:
 RSA-OAEP alone can only encrypt short data (at most 342 bytes with a 3072-bit key),
 which is why it is only used for the AES key.
 Do not use :doc:`PKCS#1 v1.5 encryption <../cipher/pkcs1_v1_5>` in new designs.
+
+RSA is not secure against quantum computers either, and NIST deprecates it after 2028.

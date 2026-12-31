@@ -133,7 +133,11 @@ and imported with :func:`import_key`, in DER or PEM: PKCS#8 for the private key
     >>> key2 = Hybrid.import_key(priv_pem, "secret")
     >>> pub_key = Hybrid.import_key(pub_pem)
 
-Hybrid KEM keys have no such format yet: :meth:`HybridKey.export_key` raises :class:`ValueError`.
+There is no final standard format for hybrid KEM keys yet, so :meth:`HybridKey.export_key` raises :class:`ValueError` for them.
+The `X-Wing draft`_ (Section 5.8) defines a provisional PKCS#8 and *SubjectPublicKeyInfo* format
+for ``Hybrid.MLKEM768_X25519``, which this library does not support yet.
+
+.. _X-Wing draft: https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/
 
 OpenSSH 10.6 and later support the key type ``ssh-mldsa44-ed25519``
 (`draft-ietf-sshm-composite-sigs`_), which is ``Hybrid.MLDSA44_ED25519_SHA512``.

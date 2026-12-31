@@ -97,3 +97,31 @@ a large quantum computer would break RSA and ECC at any key size.
 
 The categories are defined in Section 4.A.5 of the
 `NIST PQC Call for Proposals <https://csrc.nist.gov/CSRC/media/Projects/Post-Quantum-Cryptography/documents/call-for-proposals-final-dec-2016.pdf>`_.
+
+.. _nist_transition:
+
+NIST transition away from quantum-vulnerable algorithms
+-------------------------------------------------------
+
+In December 2026, NIST `accelerated the transition`_ from RSA and ECC to post-quantum algorithms.
+Status of the public key algorithms in this library, according to the `new schedule`_:
+
+.. csv-table::
+   :header: Algorithm, "Through 2027", 2028, "2029 to 2030", "2031 to 2032", "After 2032"
+   :widths: 35, 13, 13, 13, 13, 13
+
+   "ML-KEM, ML-DSA, SLH-DSA", "Acceptable", "Acceptable", "Acceptable", "Acceptable", "Acceptable"
+   "ECDSA and ECDH on P-384 and P-521, EdDSA on Ed448", "Acceptable", "Acceptable", "Deprecated", "Deprecated", "Disallowed (planned)"
+   "RSA, at least 3072 bits", "Acceptable", "Acceptable", "Deprecated", "Deprecated", "Disallowed (planned)"
+   "RSA, 2048 to 3071 bits", "Acceptable", "Acceptable", "Deprecated", "Disallowed [#sp800_57]_", "Disallowed"
+   "ECDSA and ECDH on P-224 and P-256, EdDSA on Ed25519", "**Deprecated**", "Disallowed", "Disallowed", "Disallowed", "Disallowed"
+   "RSA shorter than 2048 bits, P-192, DSA", "Disallowed", "Disallowed", "Disallowed", "Disallowed", "Disallowed"
+
+.. [#sp800_57] 112-bit security, disallowed after 2030 by `SP 800-57 Part 1`_ (Table 4).
+
+X25519, X448, secp256k1 and ElGamal are not NIST-approved.
+A :doc:`hybrid key <hybrid>` remains usable as long as its post-quantum component is acceptable.
+
+.. _accelerated the transition: https://csrc.nist.gov/News/2026/accelerating-cryptographic-algorithm-transition
+.. _new schedule: https://csrc.nist.gov/projects/crypto-transitions/timelines
+.. _SP 800-57 Part 1: https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-57pt1r5.pdf

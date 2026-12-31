@@ -15,10 +15,10 @@
       - Argon2id
       - :ref:`Work with passwords <guide_passwords>`
     * - Encrypt data for a recipient's public key
-      - HPKE
+      - HPKE (ML-KEM-768 + X25519)
       - :doc:`/src/guides/public_key_encryption`
     * - Sign data, or verify a signature
-      - Ed25519
+      - RSA PKCS#1 v1.5 (3072 bits)
       - :doc:`/src/guides/signatures`
     * - Compute a hash of data or of a file
       - SHA-256
@@ -30,5 +30,5 @@
       - PEM files (PKCS#8)
       - :doc:`/src/guides/keys`
     * - Agree on a secret key with another party
-      - ECDH (P-256) + HKDF
+      - Hybrid KEM (ML-KEM-768 + X25519)
       - :doc:`/src/guides/keys`

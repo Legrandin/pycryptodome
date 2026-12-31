@@ -27,6 +27,13 @@ and use those to encrypt and authenticate subsequent messages.
   `Chapter 6 of NIST SP 800-56A Rev. 3 <https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-56Ar3.pdf>`_,
   and only for elliptic curve cryptography (ECC CDH).
 
+.. note::
+
+  ECDH is not secure against quantum computers. In December 2026, NIST deprecated ECDH
+  on P-224 and P-256 (disallowed after 2027); P-384 and P-521 remain acceptable until the end of 2028.
+  For a new design, prefer a hybrid KEM with ML-KEM (see :ref:`guide_keys`
+  and :ref:`nist_transition`).
+
 Examples
 ~~~~~~~~~
 
@@ -41,11 +48,11 @@ First, a minimal example where only static keys are used::
                 return SHAKE128.new(x).read(32)
 
         # In a real scenario, this key already exists
-        U = ECC.generate(curve='p256')
+        U = ECC.generate(curve='p384')
 
         # In a real scenario, this key is received from the peer
         # and it is verified as authentic
-        V = ECC.generate(curve='p256').public_key()
+        V = ECC.generate(curve='p384').public_key()
 
         session_key = key_agreement(static_priv=U, static_pub=V, kdf=kdf)
 
@@ -77,11 +84,11 @@ concerning the context of the operation, for instance a description of what the 
             return h.digest()
 
         # In a real scenario, this key already exists
-        U = ECC.generate(curve='p256')
+        U = ECC.generate(curve='p384')
 
         # In a real scenario, this key is received from the peer
         # and it is verified as authentic
-        V = ECC.generate(curve='p256').public_key()
+        V = ECC.generate(curve='p384').public_key()
 
         key = key_agreement(static_priv=U, static_pub=V, kdf=kdf)
 
@@ -100,19 +107,19 @@ contributes to the key agreement with one ephemeral key
                 return SHAKE128.new(x).read(32)
 
         # In a real scenario, this long-term key already exists
-        U_static = ECC.generate(curve='p256')
+        U_static = ECC.generate(curve='p384')
 
         # This ephemeral key is generated only for this session
-        U_ephemeral = ECC.generate(curve='p256')
+        U_ephemeral = ECC.generate(curve='p384')
 
         # In a real scenario, this long-term key is received from the peer
         # and it is verified as authentic
-        V_static = ECC.generate(curve='p256').public_key()
+        V_static = ECC.generate(curve='p384').public_key()
 
         # In a real scenario, the peer generated this ephemeral key only
         # for this session. It doesn't need to be authenticated if the
         # static key of V already has been.
-        V_ephemeral = ECC.generate(curve='p256').public_key()
+        V_ephemeral = ECC.generate(curve='p384').public_key()
 
         session_key = key_agreement(static_priv=U_static,
                                     static_pub=V_static,

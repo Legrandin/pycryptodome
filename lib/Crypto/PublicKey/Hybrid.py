@@ -828,7 +828,8 @@ class HybridKey:
         """Export this key in DER or PEM format (PKCS#8 or X.509).
 
         Currently, only the composite signature keys have such a format,
-        as defined in `RFC 10073`_ (Section 5.3). The hybrid KEM keys have none yet:
+        as defined in `RFC 10073`_ (Section 5.3). The hybrid KEM keys have no final
+        standard format yet (the provisional one of the X-Wing draft is not supported):
         store them in their raw form (:attr:`sk` and :attr:`pk`).
 
         A public key is encoded as an X.509 ``SubjectPublicKeyInfo``,
@@ -1353,7 +1354,8 @@ def import_key(
     """Import a hybrid key (public or private) in DER or PEM format (PKCS#8 or X.509).
 
     Currently, only the composite signature keys have such a format,
-    as defined in `RFC 10073`_. The hybrid KEM keys have none yet: use :func:`construct`.
+    as defined in `RFC 10073`_. The hybrid KEM keys have no final standard format yet
+    (the provisional one of the X-Wing draft is not supported): use :func:`construct`.
 
     The encoding selects the parameter set: check the ``param_set`` of the new key
     if a specific kind of key is expected.

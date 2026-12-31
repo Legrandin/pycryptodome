@@ -4,8 +4,12 @@ Digital Signature Algorithm (DSA and ECDSA)
 DSA and ECDSA are U.S. federal standards for digital signatures, specified in `FIPS PUB 186-4`__.
 
 Their security relies on the discrete logarithm problem in a prime finite field (the original DSA,
-now deprecated) or in an elliptic curve field (ECDSA, faster and with smaller keys,
-to be used in new applications).
+now disallowed for new signatures) or in an elliptic curve field (ECDSA, faster and with smaller keys).
+
+.. note::
+    In December 2026, NIST deprecated ECDSA on P-224 and P-256, and it disallows new signatures
+    with those curves after 2027. ECDSA on P-384 and P-521 remains acceptable until the end of 2028.
+    See :ref:`nist_transition`.
 
 A sender can use a *private* key (loaded from a file) to sign a message::
 
