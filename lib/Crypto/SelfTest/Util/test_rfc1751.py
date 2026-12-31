@@ -25,3 +25,9 @@ class TestRFC1751:
     def test_error_key_to_english(self):
         with pytest.raises(ValueError):
             key_to_english(b"0" * 7)
+
+    def test_error_english_to_key_word_count(self):
+        # A truncated phrase must not silently decode to a (partially) zero key.
+        for words in ("A", "RAM LOIS GOAD CREW CARE", "RAM LOIS GOAD CREW CARE HIT A"):
+            with pytest.raises(ValueError):
+                english_to_key(words)
