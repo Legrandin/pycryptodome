@@ -114,6 +114,8 @@ def english_to_key(s: str) -> bytes:
     """
 
     L = s.upper().split()
+    if len(L) % 6 != 0:
+        raise ValueError("The number of words must be a multiple of 6.")
     key = b""
     for index in range(0, len(L), 6):
         sublist = L[index : index + 6]
