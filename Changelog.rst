@@ -1,6 +1,15 @@
 Changelog
 =========
 
+4.8.2 (Under development)
++++++++++++++++++++++++++
+
+Resolved issues
+---------------
+* GH#1019: Two ML-KEM, ML-DSA or SLH-DSA private keys with the same public key
+  but different private seeds (z, K or SK.prf) no longer compare equal.
+  Thanks to zul5050.
+
 4.8.1 (26 December 2026)
 +++++++++++++++++++++++++
 
