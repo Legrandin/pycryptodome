@@ -63,6 +63,25 @@ ul.two-columns li > p:first-child {
     padding: 0 0.3em;
 }
 
+/* Features page: the "insecure" label, like "legacy" but red */
+.insecure {
+    border: 1px solid #fca5a5;
+    border-radius: 0.25em;
+    color: #b91c1c;
+    font-size: 0.8em;
+    padding: 0 0.3em;
+}
+@media (prefers-color-scheme: dark) {
+    body:not([data-theme="light"]) .insecure {
+        border-color: rgba(248, 113, 113, 0.5);
+        color: #f87171;
+    }
+}
+body[data-theme="dark"] .insecure {
+    border-color: rgba(248, 113, 113, 0.5);
+    color: #f87171;
+}
+
 /* Tables of parameter sets: a smaller font, so that the cells do not wrap */
 table.compact-table {
     font-size: 0.8em;

@@ -2,6 +2,7 @@ Features
 --------
 
 .. role:: legacy
+.. role:: insecure
 
 This page lists the algorithms and formats that PyCryptodome provides.
 If you are not sure which one to use, start from the :doc:`guides </src/guides/index>`,
@@ -12,6 +13,7 @@ requires a good understanding of cryptography.
 
 Some primitives are obsolete (e.g. TDES) or even insecure (e.g. RC4).
 They are marked as :legacy:`legacy` below, and they are provided only for backward compatibility.
+DSA is marked as :insecure:`insecure`: use it only to verify existing signatures.
 
 Block ciphers
 ~~~~~~~~~~~~~
@@ -118,7 +120,7 @@ Asymmetric keys (generation, import and export)
   Ed25519 or Ed448
 * :doc:`SLH-DSA </src/public_key/slhdsa>` (FIPS 205): all twelve parameter sets
   (SHA2 and SHAKE, small or fast), and the six of the SP 800-230 draft (experimental)
-* :doc:`DSA </src/public_key/dsa>` :legacy:`legacy`
+* :doc:`DSA </src/public_key/dsa>` :insecure:`insecure`
 * :doc:`ElGamal </src/public_key/elgamal>` :legacy:`legacy`
 
 Formats for asymmetric keys
