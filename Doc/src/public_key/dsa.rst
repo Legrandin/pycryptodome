@@ -1,21 +1,22 @@
 DSA
 ===
 
-DSA_ is a widespread public key signature algorithm. Its security is
+.. danger::
+    DSA is insecure. In December 2026, a `joint statement`_ of the U.S. government
+    listed it among the most vulnerable algorithms, to be replaced *immediately*.
+    NIST disallows it for new signatures: only verifying existing signatures is allowed.
+    Do not use DSA in new designs: see :ref:`guide_signatures` for the alternatives.
+
+DSA_ is a public key signature algorithm. Its security is
 based on the discrete logarithm problem (DLP_). Given a cyclic
 group, a generator *g*, and an element *h*, it is hard
-to find an integer *x* such that :math:`g^x = h`. The problem is believed
-to be difficult, and it has been proved such (and therefore secure) for
-more than 30 years.
+to find an integer *x* such that :math:`g^x = h`.
 
 The group is actually a sub-group over the integers modulo *p*, with *p* prime.
 The sub-group order is *q*, which is prime too; it always holds that *(p-1)* is a multiple of *q*.
 The cryptographic strength is linked to the magnitude of *p* and *q*.
 The signer holds a value *x* (*0<x<q-1*) as private key, and its public
 key (*y* where :math:`y=g^x \text{ mod } p`) is distributed.
-
-In 2017, a sufficient size is deemed to be 2048 bits for *p* and 256 bits for *q*.
-For more information, see the most recent ECRYPT_ report.
 
 The algorithm can only be used for authentication (digital signature).
 DSA cannot be used for confidentiality (encryption).
@@ -66,7 +67,7 @@ key in a file called ``public_key.pem``, sign a message (with
 
 .. _DSA: http://en.wikipedia.org/wiki/Digital_Signature_Algorithm
 .. _DLP: http://www.cosic.esat.kuleuven.be/publications/talk-78.pdf
-.. _ECRYPT: http://www.ecrypt.eu.org/documents/D.SPA.17.pdf
+.. _joint statement: https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography
 
 .. automodule:: Crypto.PublicKey.DSA
     :members:

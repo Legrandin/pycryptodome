@@ -66,9 +66,17 @@ Obsolete key type
     :hidden:
 
     elgamal
-    dsa
 
 * :doc:`ElGamal keys <elgamal>`
+
+Insecure key type
+-----------------
+
+.. toctree::
+    :hidden:
+
+    dsa
+
 * :doc:`DSA keys <dsa>`
 
 
@@ -120,9 +128,12 @@ Status of the public key algorithms in this library, according to the `new sched
 
 (*) 112-bit security, disallowed after 2030 by `SP 800-57 Part 1`_ (Table 4).
 
+A `joint statement`_ of the U.S. government lists DSA among the most vulnerable algorithms,
+to be replaced immediately.
 X25519, X448, secp256k1 and ElGamal are not NIST-approved.
 A :doc:`hybrid key <hybrid>` remains usable as long as its post-quantum component is acceptable.
 
 .. _accelerated the transition: https://csrc.nist.gov/News/2026/accelerating-cryptographic-algorithm-transition
 .. _new schedule: https://csrc.nist.gov/projects/crypto-transitions/timelines
+.. _joint statement: https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography
 .. _SP 800-57 Part 1: https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-57pt1r5.pdf
