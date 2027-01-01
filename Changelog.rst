@@ -14,6 +14,8 @@ Resolved issues
 * GH#1021: When importing an RSA or DSA private key in PKCS#8, the optional ``publicKey``
   field of a ``OneAsymmetricKey`` must match the private key, as for the other key types.
   Thanks to zul5050.
+* GH#1022: ``Crypto.Util.RFC1751.english_to_key()`` raises ``ValueError`` if the number
+  of words is not a multiple of 6, instead of padding the last key with zeroes. Thanks to baimocn.
 
 4.8.1 (26 December 2026)
 +++++++++++++++++++++++++
