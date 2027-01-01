@@ -11,6 +11,9 @@ Resolved issues
   Thanks to zul5050.
 * GH#1020: ``ECC.construct()`` checks that the public point matches the private seed
   also for Curve25519 and Curve448, as it already did for the other curves. Thanks to zul5050.
+* GH#1021: When importing an RSA or DSA private key in PKCS#8, the optional ``publicKey``
+  field of a ``OneAsymmetricKey`` must match the private key, as for the other key types.
+  Thanks to zul5050.
 
 4.8.1 (26 December 2026)
 +++++++++++++++++++++++++
