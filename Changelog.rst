@@ -9,6 +9,8 @@ Resolved issues
 * GH#1019: Two ML-KEM, ML-DSA or SLH-DSA private keys with the same public key
   but different private seeds (z, K or SK.prf) no longer compare equal.
   Thanks to zul5050.
+* GH#1020: ``ECC.construct()`` checks that the public point matches the private seed
+  also for Curve25519 and Curve448, as it already did for the other curves. Thanks to zul5050.
 
 4.8.1 (26 December 2026)
 +++++++++++++++++++++++++
