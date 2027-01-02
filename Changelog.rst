@@ -16,6 +16,10 @@ Resolved issues
   Thanks to zul5050.
 * GH#1022: ``Crypto.Util.RFC1751.english_to_key()`` raises ``ValueError`` if the number
   of words is not a multiple of 6, instead of padding the last key with zeroes. Thanks to baimocn.
+* When importing an RSA, ECC or ``ssh-mldsa44-ed25519`` private key in the OpenSSH format,
+  the public key stored outside of the private section must match the private key.
+  For Ed25519, also the copy of the public key that follows the seed must match.
+  Before, both were silently ignored.
 
 4.8.1 (26 December 2026)
 +++++++++++++++++++++++++

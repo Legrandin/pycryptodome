@@ -30,6 +30,8 @@ import pytest
 from Crypto import KdfIterationLimitError
 from Crypto.IO import PEM
 from Crypto.PublicKey import RSA
+from Crypto.PublicKey._openssh import encode_openssh_private, mpint_bytes
+from Crypto.Random import get_random_bytes
 from Crypto.SelfTest.loader import warn_skipped_tests
 from Crypto.SelfTest.st_common import a2b_hex
 from Crypto.Util import asn1
@@ -774,6 +776,34 @@ class TestImport_2048:
         key = RSA.import_key(key_file, b"password")
         key_old = RSA.import_key(key_file_old)
         assert key == key_old
+
+    @pytest.mark.parametrize("passphrase", [None, b"secret"])
+    def test_import_openssh_private_other_public_key(self, passphrase):
+        """The public key outside of the private section must match the private key"""
+
+        key = RSA.generate(1024)
+        n, e = mpint_bytes(int(key.n)), mpint_bytes(int(key.e))
+        private = [n, e] + [mpint_bytes(int(x)) for x in (key.d, key.invq, key.p, key.q)]
+
+        def encode(public):
+            return encode_openssh_private("ssh-rsa", public, private, passphrase, 1, get_random_bytes)
+
+        # Leading zeros do not matter, as for a public key
+        for public in ([e, n], [b"\x00" + e, b"\x00" + n]):
+            assert RSA.import_key(encode(public), passphrase) == key
+
+        other = mpint_bytes(int(RSA.generate(1024).n))
+        for public, error in (
+            ([e, other], "Private and public RSA keys do not match"),
+            ([b"\x03", n], "Private and public RSA keys do not match"),
+            ([n, e], "Private and public RSA keys do not match"),
+            ([e, n[1:]], "Negative integer"),
+            ([], "Truncated"),
+            ([e], "Truncated"),
+            ([e, n, b""], "Too much data"),
+        ):
+            with pytest.raises(ValueError, match=error):
+                RSA.import_key(encode(public), passphrase)
 
     def test_import_pkcs8_private(self):
         key_file_ref = load_file("rsa2048_private.pem")

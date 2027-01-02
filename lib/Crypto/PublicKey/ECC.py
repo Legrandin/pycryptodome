@@ -1173,9 +1173,15 @@ def _import_openssh_public(encoded):
 
 
 def _import_openssh_private_ecc(data, password, max_iteration_count=None):
-    from ._openssh import check_padding, import_openssh_private_generic, read_bytes, read_string
+    from ._openssh import (
+        check_padding,
+        import_openssh_private_generic,
+        read_bytes,
+        read_public_key_fields,
+        read_string,
+    )
 
-    key_type, decrypted = import_openssh_private_generic(data, password, max_iteration_count)
+    key_type, decrypted, public_blob = import_openssh_private_generic(data, password, max_iteration_count)
 
     eddsa_keys = {
         "ssh-ed25519": ("Ed25519", _import_ed25519_public_key, 32),
@@ -1208,6 +1214,7 @@ def _import_openssh_private_ecc(data, password, max_iteration_count=None):
         d = Integer.from_bytes(private_key)
 
         params = {"d": d, "curve": ecdsa_curve_name}
+        public_fields = [tobytes(ecdsa_curve_name), public_key]
 
     elif key_type in eddsa_keys:
         curve_name, import_eddsa_public_key, seed_len = eddsa_keys[key_type]
@@ -1220,13 +1227,20 @@ def _import_openssh_private_ecc(data, password, max_iteration_count=None):
         if len(private_public_key) != seed_len + len(public_key):
             raise ValueError("Incorrect private key length")
         seed = private_public_key[:seed_len]
+        if private_public_key[seed_len:] != public_key:
+            raise ValueError("Private and public ECC keys do not match")
 
         params = {"seed": seed, "curve": curve_name}
+        public_fields = [public_key]
     else:
         raise ValueError("Unsupported SSH agent key type: " + key_type)
 
     _, padded = read_string(decrypted)  # Comment
     check_padding(padded)
+
+    # The public key outside of the private section must be the same
+    if read_public_key_fields(public_blob, tobytes(key_type), len(public_fields)) != public_fields:
+        raise ValueError("Private and public ECC keys do not match")
 
     return construct(point_x=point_x, point_y=point_y, **params)
 

@@ -441,19 +441,23 @@ def openssh_public_line(key_type, fields, comment=b""):
     return key_type + b" " + base64.b64encode(blob) + (b" " + comment if comment else b"")
 
 
-def openssh_private_key(key_type, fields, comment=b"comment", padding=None):
-    """An unencrypted openssh-key-v1 private key (PROTOCOL.key)"""
+def openssh_private_key(key_type, fields, comment=b"comment", padding=None, public=None):
+    """An unencrypted openssh-key-v1 private key (PROTOCOL.key).
+    ``public`` is the blob of the public key outside of the private section,
+    if it is not the one that matches ``fields``"""
 
     private = struct.pack(">II", 7, 7) + b"".join(ssh_string(x) for x in [key_type] + fields + [comment])
     if padding is None:
         padding = bytes(range(1, 1 + (-len(private) % 8)))
+    if public is None:
+        public = ssh_string(key_type) + ssh_string(fields[0])
     blob = (
         b"openssh-key-v1\x00"
         + ssh_string(b"none")
         + ssh_string(b"none")
         + ssh_string(b"")
         + struct.pack(">I", 1)
-        + ssh_string(openssh_public_line(key_type, fields[:1]).split(b" ")[1])
+        + ssh_string(public)
         + ssh_string(private + padding)
     )
     return PEM.encode(blob, "OPENSSH PRIVATE KEY")
@@ -606,3 +610,21 @@ class TestOpenSSH:
         for private in bad_private:
             with pytest.raises(ValueError):
                 Hybrid.import_key(private)
+
+    def test_import_other_public_key(self):
+        """The public key outside of the private section must match the private key"""
+
+        key = get_key(ParamSet.MLDSA44_ED25519_SHA512)
+        other = Hybrid.generate(param_set=ParamSet.MLDSA44_ED25519_SHA512)
+        blob = ssh_string(SSH_TYPE) + ssh_string(key.pk)
+        assert Hybrid.import_key(openssh_private_key(SSH_TYPE, [key.pk, key.sk], public=blob)) == key
+
+        for public, error in (
+            (ssh_string(SSH_TYPE) + ssh_string(other.pk), "The private and the public keys do not match"),
+            (ssh_string(b"ssh-ed25519") + ssh_string(key.pk[-32:]), "Wrong key type"),
+            (b"", "Truncated"),
+            (blob[:-1], "Truncated"),
+            (blob + ssh_string(b""), "Too much data"),
+        ):
+            with pytest.raises(ValueError, match=error):
+                Hybrid.import_key(openssh_private_key(SSH_TYPE, [key.pk, key.sk], public=public))

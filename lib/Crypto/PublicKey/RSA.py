@@ -962,9 +962,16 @@ def _import_keyDER(
 
 
 def _import_openssh_private_rsa(data, password, max_iteration_count=None, consistency_check=KeyCheck.FULL):
-    from ._openssh import check_padding, import_openssh_private_generic, read_bytes, read_string
+    from ._openssh import (
+        check_padding,
+        import_openssh_private_generic,
+        public_key_mpint,
+        read_bytes,
+        read_public_key_fields,
+        read_string,
+    )
 
-    ssh_name, decrypted = import_openssh_private_generic(data, password, max_iteration_count)
+    ssh_name, decrypted, public_blob = import_openssh_private_generic(data, password, max_iteration_count)
 
     if ssh_name != "ssh-rsa":
         raise ValueError("This SSH key is not RSA")
@@ -978,6 +985,11 @@ def _import_openssh_private_rsa(data, password, max_iteration_count=None, consis
 
     _, padded = read_string(decrypted)  # Comment
     check_padding(padded)
+
+    # The public key outside of the private section (e first, then n) must be the same
+    public_fields = read_public_key_fields(public_blob, b"ssh-rsa", 2)
+    if [public_key_mpint(x) for x in public_fields] != [int.from_bytes(x, "big") for x in (e, n)]:
+        raise ValueError("Private and public RSA keys do not match")
 
     build = [Integer.from_bytes(x) for x in (n, e, d, q, p, iqmp)]
     return construct(build, consistency_check)
