@@ -11,6 +11,7 @@ import pytest
 
 from Crypto import KdfIterationLimitError
 from Crypto.Hash import SHAKE128
+from Crypto.IO import PEM
 from Crypto.PublicKey import ECC
 from Crypto.PublicKey.ECC import _import_rfc5915_der
 from Crypto.SelfTest.loader import warn_skipped_tests
@@ -2522,6 +2523,23 @@ def _openssh_private_ed25519(key, private):
     return _openssh_private_wrap(public, _ssh_string(private))
 
 
+def _openssh_blob(key):
+    """The blob of the OpenSSH public key"""
+
+    return base64.b64decode(key.public_key().export_key(format="OpenSSH").split()[1])
+
+
+def _openssh_replace_public(key, blob, passphrase=None):
+    """An OpenSSH private key, with another blob as public key outside of the private section"""
+
+    prot_params = {"iteration_count": 1} if passphrase else None
+    encoded = key.export_key(format="OpenSSH", passphrase=passphrase, prot_params=prot_params)
+    data = base64.b64decode("".join(encoded.splitlines()[1:-1]))
+    original = _ssh_string(_openssh_blob(key))
+    assert data.count(original) == 1
+    return PEM.encode(data.replace(original, _ssh_string(blob)), "OPENSSH PRIVATE KEY")
+
+
 class TestImportOpenSSHCurve:
     def test_private_valid(self):
         key = ECC.generate(curve="P-256")
@@ -2555,6 +2573,36 @@ class TestImportOpenSSHCurve:
         encoded = _openssh_private(b"ecdsa-sha2-nistp256", b"nistp256", key, point=b"")
         with pytest.raises(ValueError, match="Only uncompressed OpenSSH EC keys"):
             ECC.import_key(encoded)
+
+    @pytest.mark.parametrize("passphrase", [None, "secret"])
+    @pytest.mark.parametrize("curve", ["P-256", "P-384", "P-521", "Ed25519"])
+    def test_private_other_public_key(self, curve, passphrase):
+        """The public key outside of the private section must match the private key"""
+
+        key = ECC.generate(curve=curve)
+        encoded = _openssh_replace_public(key, _openssh_blob(key), passphrase)
+        assert ECC.import_key(encoded, passphrase) == key
+
+        other = ECC.generate(curve=curve)
+        encoded = _openssh_replace_public(key, _openssh_blob(other), passphrase)
+        with pytest.raises(ValueError, match="Private and public ECC keys do not match"):
+            ECC.import_key(encoded, passphrase)
+
+    @pytest.mark.parametrize("curve, other", [("P-256", "P-384"), ("P-256", "Ed25519"), ("Ed25519", "P-256")])
+    def test_private_other_public_key_type(self, curve, other):
+        encoded = _openssh_replace_public(ECC.generate(curve=curve), _openssh_blob(ECC.generate(curve=other)))
+        with pytest.raises(ValueError, match="Wrong key type in the OpenSSH public key"):
+            ECC.import_key(encoded)
+
+    @pytest.mark.parametrize("curve", ["P-256", "Ed25519"])
+    def test_private_malformed_public_key(self, curve):
+        key = ECC.generate(curve=curve)
+        blob = _openssh_blob(key)
+        for bad in (b"", blob[:-1]):
+            with pytest.raises(ValueError, match="Truncated OpenSSH public key"):
+                ECC.import_key(_openssh_replace_public(key, bad))
+        with pytest.raises(ValueError, match="Too much data in the OpenSSH public key"):
+            ECC.import_key(_openssh_replace_public(key, blob + _ssh_string(b"")))
 
     @pytest.mark.parametrize("comment", [b"", b" workstation key"])
     def test_public_valid(self, comment):
@@ -2764,6 +2812,15 @@ class TestImport_Ed25519:
         bad = (private + bytes(32))[:length]
         with pytest.raises(ValueError, match="Incorrect private key length"):
             ECC.import_key(_openssh_private_ed25519(key, bad))
+
+    def test_import_openssh_private_other_public_key(self):
+        """The public key that follows the seed must match too"""
+
+        key = ECC.generate(curve="Ed25519")
+        other = ECC.generate(curve="Ed25519")
+        private = key.seed + other.public_key().export_key(format="raw")
+        with pytest.raises(ValueError, match="Private and public ECC keys do not match"):
+            ECC.import_key(_openssh_private_ed25519(key, private))
 
 
 class TestExport_Ed25519:

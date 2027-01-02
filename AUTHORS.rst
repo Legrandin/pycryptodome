@@ -50,3 +50,4 @@ Stefan Seering
 Koki Takahashi
 Lauro de Lima
 Alp Cetin
+Manoj Kumar

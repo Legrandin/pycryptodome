@@ -133,7 +133,15 @@ def _bcrypt_pbkdf(password: bytes, salt: bytes, rounds: int) -> bytes:
 
 def import_openssh_private_generic(
     data: bytes, password: bytes, max_iteration_count: Optional[int] = None
-) -> tuple[str, bytes]:
+) -> tuple[str, bytes, bytes]:
+    """Decode the container of an OpenSSH private key, and decrypt it if necessary.
+
+    Return the key type, the rest of the private section (from the first field
+    of the key), and the blob of the public key that is outside of the private section.
+    That blob is always in the clear and it is not authenticated: the caller must
+    check that it matches the private key.
+    """
+
     # https://cvsweb.openbsd.org/cgi-bin/cvsweb/src/usr.bin/ssh/PROTOCOL.key?annotate=HEAD
     # https://github.com/openssh/openssh-portable/blob/master/sshkey.c
     # https://coolaj86.com/articles/the-openssh-private-key-format/
@@ -151,7 +159,7 @@ def import_openssh_private_generic(
     if number_of_keys != 1:
         raise ValueError("We only handle 1 key at a time")
 
-    _, data = read_string(data)  # Public key
+    public_blob, data = read_bytes(data)
     encrypted, data = read_bytes(data)
     if data:
         raise ValueError("Too much data")
@@ -198,7 +206,7 @@ def import_openssh_private_generic(
         raise ValueError("Incorrect checksum")
     ssh_name, decrypted = read_string(decrypted)
 
-    return ssh_name, decrypted
+    return ssh_name, decrypted, public_blob
 
 
 # OpenSSH certificates (PROTOCOL.certkeys in the OpenSSH source):

@@ -1310,6 +1310,7 @@ def _import_openssh(
         is_openssh_certificate,
         openssh_certificate_to_public_key,
         read_bytes,
+        read_public_key_fields,
         read_string,
     )
 
@@ -1331,13 +1332,16 @@ def _import_openssh(
     if data.lstrip().startswith(b"-----BEGIN OPENSSH PRIVATE KEY-----"):
         blob, _, _ = PEM.decode(data.decode("latin-1"))
         password = tobytes(passphrase) if passphrase is not None else b""
-        key_type, decrypted = import_openssh_private_generic(blob, password, max_iteration_count)
+        key_type, decrypted, public_blob = import_openssh_private_generic(blob, password, max_iteration_count)
         if key_type not in _openssh_types:
             raise ValueError("Unsupported OpenSSH key type: %r" % key_type[:64])
         pk, decrypted = read_bytes(decrypted)
         sk, decrypted = read_bytes(decrypted)
         _, padding = read_string(decrypted)
         check_padding(padding)
+        # The public key outside of the private section must be the same
+        if read_public_key_fields(public_blob, tobytes(key_type), 1) != [pk]:
+            raise ValueError("The private and the public keys do not match")
         return HybridKey(param_set=_openssh_types[key_type], sk=sk, pk=pk)
 
     return None
